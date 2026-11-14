@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import stat
 import threading
 import time
 import zipfile
@@ -215,6 +216,16 @@ def default_output_dir(folder: str) -> str:
     return parent or folder
 
 
+def _clear_part(path: str):
+    """清掉上次崩溃留下的 .part 半成品（只读属性也一并去掉）。"""
+    try:
+        if os.path.exists(path):
+            os.chmod(path, stat.S_IWRITE)
+            os.remove(path)
+    except OSError:
+        pass
+
+
 def _targets(folder: str, formats: list) -> list:
     """各格式的目标路径。
 
@@ -276,6 +287,7 @@ def pack(folder: str, formats: list, keep_names: bool = False,
     started = time.time()
     first = targets[0][1]
     part = first + ".part"
+    _clear_part(part)                  # 上次异常退出留下的半成品先清掉
     written = 0
     n = len(images)
 
@@ -317,6 +329,7 @@ def pack(folder: str, formats: list, keep_names: bool = False,
     # 其余格式：内容完全相同，直接复制再改扩展名
     for fmt, dst in targets[1:]:
         tmp = dst + ".part"
+        _clear_part(tmp)
         try:
             shutil.copyfile(first, tmp)
             os.replace(tmp, dst)

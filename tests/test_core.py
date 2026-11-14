@@ -11,6 +11,7 @@ import contextlib
 import json
 import os
 import shutil
+import stat
 import sys
 import tempfile
 import threading
@@ -195,6 +196,24 @@ class PackerTest(unittest.TestCase):
             for item in res["produced"]:
                 with zipfile.ZipFile(item["path"]) as zf:
                     self.assertEqual(len(zf.infolist()), 2)   # 封面 + 1 页
+
+    def test_stale_part_file_is_cleaned(self):
+        """上次异常退出留下的 .part（甚至只读）不能挡住重新打包。"""
+        with workdir() as tmp:
+            src = os.path.join(tmp, "第09话")
+            os.makedirs(src)
+            for name in ("1.jpg", "2.jpg"):
+                with open(os.path.join(src, name), "wb") as fh:
+                    fh.write(JPG)
+            stale = os.path.join(tmp, "第09话.cbz.part")
+            with open(stale, "wb") as fh:
+                fh.write(b"half written zip")
+            os.chmod(stale, stat.S_IREAD)
+
+            res = packer.pack(src, ["cbz"])
+            self.assertTrue(res["ok"], res)
+            self.assertFalse(os.path.exists(stale))
+            self.assertTrue(os.path.exists(os.path.join(tmp, "第09话.cbz")))
 
     def test_cover_image_goes_first(self):
         with workdir() as tmp:
@@ -801,6 +820,24 @@ class HttpTest(unittest.TestCase):
         self.assertTrue(out["ok"], out)
         self.assertTrue(os.path.isdir(os.path.join(root, "其他")))
         self.assertFalse(os.path.exists(os.path.join(root, "A")))
+
+    def test_scan_error_returns_json_not_500(self):
+        from unittest import mock
+
+        with mock.patch("app.packer.scan", side_effect=RuntimeError("boom")):
+            res = self.post("/api/scan", {"path": self.tmp})
+        self.assertFalse(res["ok"])
+        self.assertIn("boom", res["error"])
+
+    def test_get_exception_is_json_500(self):
+        from unittest import mock
+
+        with mock.patch("app.reader.cover_bytes", side_effect=RuntimeError("boom")):
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                self.get("/api/library/cover?path=whatever")
+        self.assertEqual(ctx.exception.code, 500)
+        body = ctx.exception.read().decode("utf-8")
+        self.assertIn("boom", body)
 
     def test_video_probe_and_open(self):
         missing = os.path.join(self.tmp, "不存在.mp4")

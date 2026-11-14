@@ -49,8 +49,11 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import traceback
+import urllib.request
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -70,6 +73,18 @@ _jobs: dict = {}
 _jobs_lock = threading.Lock()
 _dialog_lock = threading.Lock()
 _server_ref: dict = {"server": None}
+
+# 服务端没接住的异常会写到这里，方便「不正常关闭」后排查
+LOG_PATH = os.path.join(tempfile.gettempdir(), "comicpack.log")
+
+
+def log_exception(where: str, exc: BaseException):
+    try:
+        with open(LOG_PATH, "a", encoding="utf-8") as fh:
+            fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {where}: {exc!r}\n")
+            fh.write(traceback.format_exc() + "\n")
+    except OSError:
+        pass
 
 
 _BAD_CODECS = {"hevc", "h265", "mpeg2video", "mpeg4", "msmpeg4v3", "vc1",
@@ -419,6 +434,18 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- 路由
     def do_GET(self):
+        try:
+            self._route_get()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as exc:                      # 兜底：不让异常变成裸 500
+            log_exception("GET " + self.path, exc)
+            try:
+                self._json({"ok": False, "error": f"服务端异常：{exc}"}, 500)
+            except OSError:
+                pass
+
+    def _route_get(self):
         path = self.path.split("?", 1)[0]
         if path in ("/", "/index.html"):
             return self._static("index.html")
@@ -482,10 +509,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/browse":
                 return self._json(ask_folder(data.get("initial") or ""))
             if path == "/api/scan":
-                folder = packer.normalize_path(data.get("path") or "")
-                if data.get("recursive"):
-                    return self._json(packer.scan_tree(folder))
-                info = packer.scan(folder)
+                try:
+                    folder = packer.normalize_path(data.get("path") or "")
+                    if data.get("recursive"):
+                        return self._json(packer.scan_tree(folder))
+                    info = packer.scan(folder)
+                except Exception as exc:
+                    log_exception("scan", exc)
+                    return self._json({"ok": False, "error": f"扫描失败：{exc}"})
                 if info.get("ok"):
                     info["bytes_text"] = packer.human_size(info["bytes"])
                 return self._json(info)
@@ -554,6 +585,7 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=_shutdown, daemon=True).start()
                 return self._json({"ok": True})
         except Exception as exc:
+            log_exception("POST " + self.path, exc)
             return self._json({"ok": False, "error": f"服务端异常：{exc}"}, 500)
         return self._json({"ok": False, "error": "not found"}, 404)
 
@@ -576,6 +608,22 @@ def find_free_port(start: int) -> int:
             except OSError:
                 continue
     return start
+
+
+def default_instance_alive(port: int) -> bool:
+    """默认端口上是不是已经有本程序在跑（避免不正常关闭后起两个实例抢端口）。"""
+    try:
+        with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/api/health", timeout=0.8) as resp:
+            return bool(json.loads(resp.read().decode("utf-8")).get("ok"))
+    except Exception:
+        return False
+
+
+class ComicPackServer(ThreadingHTTPServer):
+    # Windows 下 allow_reuse_address=True 会让两个进程绑同一端口，请求随机落到其中一个
+    allow_reuse_address = False
+    daemon_threads = True
 
 
 def _find_browser():
@@ -613,15 +661,28 @@ def main():
     ap.add_argument("--no-browser", action="store_true", help="只起服务，不自动开浏览器")
     args = ap.parse_args()
 
+    # 异常退出后可能还留着上一轮的进程：有健康实例就直接用它，别起第二个
+    if not args.no_browser and default_instance_alive(args.port):
+        url = f"http://127.0.0.1:{args.port}"
+        print(f"  已经有一个 ComicPack 在运行：{url}")
+        print("  直接打开它（不重复启动服务）")
+        _open_app(url)
+        return
+
     port = find_free_port(args.port)
     url = f"http://127.0.0.1:{port}"
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    srv.daemon_threads = True
+    try:
+        srv = ComicPackServer(("127.0.0.1", port), Handler)
+    except OSError as exc:
+        print(f"  端口 {port} 被占用，启动失败：{exc}")
+        print("  关闭残留的 ComicPack 进程后重试。")
+        return
     _server_ref["server"] = srv
 
     print("=" * 58)
     print("  ComicPack — 图片打包 + CBZ 阅读")
     print(f"  服务地址：{url}")
+    print(f"  日志：{LOG_PATH}")
     print("  关闭方式：页面右上角「关闭服务」／本窗口 Ctrl+C／直接关窗口")
     print("=" * 58, flush=True)
 

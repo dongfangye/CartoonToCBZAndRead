@@ -46,7 +46,15 @@ async function post(url, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body || {}),
   });
-  if (!res.ok) throw new Error("HTTP " + res.status);
+  if (!res.ok) {
+    // 500 时服务端会把真实原因放在 JSON 里，别只显示 "HTTP 500"
+    let msg = "HTTP " + res.status;
+    try {
+      const data = await res.json();
+      if (data && data.error) msg = data.error;
+    } catch (e) { /* 不是 JSON 就保持原文 */ }
+    throw new Error(msg);
+  }
   return res.json();
 }
 
