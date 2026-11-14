@@ -110,6 +110,7 @@ body {
   color: var(--muted);
   font-size: 12px;
   text-decoration: none;
+  white-space: nowrap;
   -webkit-app-region: no-drag;
 }
 

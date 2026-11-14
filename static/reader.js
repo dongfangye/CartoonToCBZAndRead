@@ -277,7 +277,7 @@ function openShelfView() {
   state.chapterIndex = -1;
   state.scrollBuiltFor = null;
 
-  $("#chapters").classList.add("hidden");
+  updateSidebarVisibility();
   $("#canvas").classList.add("hidden");
   $("#scroll").classList.add("hidden");
   $("#empty").classList.add("hidden");
@@ -438,8 +438,7 @@ function renderChapters() {
   $("#chapters-count").textContent = String(total);
 
   if (!total) {
-    $("#chapters").classList.add("hidden");
-    $("#btn-chapters").disabled = true;
+    updateSidebarVisibility();
     return;
   }
 
@@ -474,7 +473,10 @@ function renderChapters() {
 function updateSidebarVisibility() {
   const canShow = state.chapters.length > 1;
   const show = canShow && state.sidebarOpen;
-  $("#chapters").classList.toggle("hidden", !show);
+  const panel = $("#chapters");
+  panel.classList.toggle("hidden", !canShow);
+  panel.classList.toggle("collapsed", canShow && !show);
+  $("#chapters-handle").classList.toggle("hidden", !canShow || show);
   $("#btn-chapters").disabled = !canShow;
   $("#btn-chapters").classList.toggle("active", show);
 }
@@ -864,6 +866,7 @@ $("#btn-mode-scroll").addEventListener("click", () => setMode("scroll"));
 
 $("#btn-chapters").addEventListener("click", () => setSidebar(!state.sidebarOpen));
 $("#btn-chapters-hide").addEventListener("click", () => setSidebar(false));
+$("#chapters-handle").addEventListener("click", () => setSidebar(true));
 $("#btn-next-chapter").addEventListener("click", nextChapter);
 $("#btn-prev-chapter").addEventListener("click", prevChapter);
 

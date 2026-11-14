@@ -3,7 +3,7 @@
 body { overflow: hidden; }
 
 /* ---------------- 顶栏 ---------------- */
-.reader-bar { gap: 12px; padding: 10px 16px 9px; }
+.reader-bar { gap: 12px; padding: 10px 16px 9px; flex-wrap: wrap; row-gap: 8px; }
 
 .reader-bar a { -webkit-app-region: no-drag; text-decoration: none; }
 
@@ -109,6 +109,8 @@ body { overflow: hidden; }
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  position: relative;
+  overflow: hidden;
 }
 
 .stage {
@@ -177,11 +179,11 @@ body { overflow: hidden; }
 /* ---------------- 竖屏连续滚动 ---------------- */
 .scroll {
   min-height: 100%;
-  padding: 10px 0 40px;
+  padding: 0 0 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 0;                 /* 竖屏翻页：页与页之间不留缝 */
 }
 
 .scroll-page {
@@ -283,7 +285,38 @@ body { overflow: hidden; }
   flex-direction: column;
   border-right: 1px solid var(--line-soft);
   background: #0b0e13;
+  transition: margin-left .2s ease, opacity .2s ease;
 }
+
+/* 收起到左边：占位归零，留一个把手在左边缘 */
+.chapters.collapsed {
+  margin-left: -244px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chapters-handle {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  width: 22px;
+  height: 84px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  background: #141a24;
+  color: #9aa4b8;
+  font-size: 11px;
+  letter-spacing: 2px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  cursor: pointer;
+}
+
+.chapters-handle:hover { color: #fff; background: #1b2330; }
 
 .chapters-head {
   display: flex;
