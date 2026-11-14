@@ -44,9 +44,18 @@ class Cancelled(Exception):
 
 
 def natural_key(name: str):
-    """自然排序键：数字段按数值比较（p2 < p10），其余按小写字符串比较。"""
-    return [(0, int(t)) if t.isdigit() else (1, t.casefold())
-            for t in re.split(r"(\d+)", name)]
+    """自然排序键：数字段按数值比较（p2 < p10），其余按小写字符串比较。
+
+    只有 ASCII 数字才转 int：『⁹』『²』这类 Unicode 上标 isdigit() 也是真，
+    但 int() 会抛 ValueError（扫描时见过真实文件名/文件夹名带这种字符）。
+    """
+    out = []
+    for part in re.split(r"(\d+)", name):
+        if part.isascii() and part.isdigit():
+            out.append((0, int(part)))
+        else:
+            out.append((1, part.casefold()))
+    return out
 
 
 def normalize_path(raw: str) -> str:

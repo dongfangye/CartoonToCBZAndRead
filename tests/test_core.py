@@ -197,6 +197,25 @@ class PackerTest(unittest.TestCase):
                 with zipfile.ZipFile(item["path"]) as zf:
                     self.assertEqual(len(zf.infolist()), 2)   # 封面 + 1 页
 
+    def test_superscript_digit_names_do_not_crash(self):
+        """文件名/文件夹名里的『⁹』这类 Unicode 数字不能让扫描崩掉。"""
+        with workdir() as tmp:
+            src = os.path.join(tmp, "⁹")
+            os.makedirs(src)
+            with open(os.path.join(src, "1.jpg"), "wb") as fh:
+                fh.write(JPG)
+
+            tree = packer.scan_tree(tmp)
+            self.assertTrue(tree["ok"], tree)
+            self.assertEqual(tree["total"], 1)
+
+            info = packer.scan(src)
+            self.assertTrue(info["ok"], info)
+            self.assertEqual(info["count"], 1)
+
+            res = packer.pack(src, ["cbz"])
+            self.assertTrue(res["ok"], res)
+
     def test_stale_part_file_is_cleaned(self):
         """上次异常退出留下的 .part（甚至只读）不能挡住重新打包。"""
         with workdir() as tmp:
