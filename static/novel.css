@@ -158,3 +158,28 @@ body.pure .novel-bar,
 body.pure .novel-foot { display: none; }
 
 body.pure .novel-stage { padding-bottom: 0; }
+
+/* ---------------- 双页（分栏）模式 ---------------- */
+.novel-stage.paged {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+}
+
+.novel-stage.paged::-webkit-scrollbar { height: 10px; }
+.novel-stage.paged::-webkit-scrollbar-thumb {
+  background: #2a3140;
+  border-radius: 10px;
+  border: 3px solid #0a0c10;
+}
+
+.novel-article.paged {
+  column-width: var(--novel-col, 380px);
+  column-gap: var(--reader-gap, 24px);
+  column-fill: auto;
+  max-width: none;
+  margin: 0;
+  padding: 26px 0;
+  height: 100%;
+  font-size: inherit;
+}

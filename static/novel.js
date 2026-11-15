@@ -15,7 +15,15 @@ const state = {
   index: 0,
   fontSize: 18,
   pure: false,
+  novelMode: "scroll",
+  page: 0,
+  pageCount: 1,
 };
+
+if (window.ComicPackSettings) {
+  const s = ComicPackSettings.get();
+  if (s && s.novel === "paged") state.novelMode = "paged";
+}
 
 function toast(msg, ms = 3200) {
   const el = $("#toast");
@@ -77,6 +85,9 @@ async function scan(path) {
 /* 书库视图：主区域显示封面墙，目录侧栏收起 */
 function showShelf() {
   state.book = null;
+  const stage = document.querySelector(".novel-stage");
+  stage.classList.remove("paged");
+  $("#novel-article").classList.remove("paged");
   $("#book-title").textContent = "书库";
   $("#book-meta").classList.add("hidden");
   $("#novel-article").classList.add("hidden");
@@ -164,6 +175,7 @@ async function openBook(book) {
     hideDocError();
     renderToc();
     renderChapter();
+    applyNovelMode();
     document.title = `ComicPack · ${r.title || r.name}`;
   } catch (e) {
     toast(e.message);
@@ -199,13 +211,66 @@ function renderChapter() {
   state.index = Math.max(0, Math.min(state.index, chapters.length - 1));
   $("#novel-article").innerHTML = chapters[state.index].html;
   $("#novel-article").style.fontSize = state.fontSize + "px";
-  $(".novel-stage").scrollTop = 0;
+  state.page = 0;
+  const stage = document.querySelector(".novel-stage");
+  stage.scrollLeft = 0;
+  stage.scrollTop = 0;
+  if (state.novelMode === "paged") layoutPaged();
   document.querySelectorAll("#novel-list li").forEach((li, i) => {
     li.classList.toggle("active", i === state.index);
   });
   const active = document.querySelector("#novel-list li.active");
   if (active) active.scrollIntoView({ block: "nearest" });
   saveIndex(state.book.path, state.index);
+  updateFooter();
+}
+
+/* ---------------- 竖屏滚动 / 双页 ---------------- */
+function settings() {
+  return window.ComicPackSettings ? ComicPackSettings.get() : { gap: 6, novel: "scroll" };
+}
+
+function applyNovelMode() {
+  const stage = document.querySelector(".novel-stage");
+  const art = $("#novel-article");
+  const paged = state.novelMode === "paged" && !!state.book;
+  stage.classList.toggle("paged", paged);
+  art.classList.toggle("paged", paged);
+  state.page = 0;
+  stage.scrollLeft = 0;
+  stage.scrollTop = 0;
+  if (paged) layoutPaged();
+  updateFooter();
+}
+
+function layoutPaged() {
+  const stage = document.querySelector(".novel-stage");
+  const art = $("#novel-article");
+  if (!stage || !art) return;
+  const gap = Math.max(0, Math.min(64, Number(settings().gap) || 0));
+  const width = stage.clientWidth;
+  const height = stage.clientHeight;
+  const col = Math.max(220, Math.floor((width - gap) / 2));
+  art.style.setProperty("--novel-col", col + "px");
+  art.style.setProperty("--reader-gap", gap + "px");
+  art.style.height = Math.max(160, height) + "px";
+  requestAnimationFrame(() => {
+    state.pageCount = Math.max(1, Math.ceil(stage.scrollWidth / Math.max(1, stage.clientWidth)));
+    updateFooter();
+  });
+}
+
+function pageStep(dir) {
+  const stage = document.querySelector(".novel-stage");
+  if (!stage.classList.contains("paged")) return;
+  const pageWidth = Math.max(1, stage.clientWidth);
+  const pages = Math.max(1, Math.ceil(stage.scrollWidth / pageWidth));
+  const current = Math.round(stage.scrollLeft / pageWidth);
+  const next = current + dir;
+  if (next < 0) { goTo(state.index - 1); return; }
+  if (next >= pages) { goTo(state.index + 1); return; }
+  state.page = next;
+  stage.scrollTo({ left: next * pageWidth, behavior: "smooth" });
   updateFooter();
 }
 
@@ -222,8 +287,12 @@ function updateFooter() {
     return;
   }
   const total = state.book.chapters.length;
-  $("#novel-progress").textContent =
-    `第 ${state.index + 1} / ${total} 章${state.pure ? " · 纯净模式" : ""}`;
+  let text = `第 ${state.index + 1} / ${total} 章`;
+  if (state.novelMode === "paged") {
+    text += ` · 第 ${Math.max(1, state.page + 1)} / ${state.pageCount} 页`;
+  }
+  if (state.pure) text += " · 纯净模式";
+  $("#novel-progress").textContent = text;
 }
 
 /* ---------------- 进度记忆 ---------------- */
@@ -277,9 +346,14 @@ document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   if (e.key === "Escape") { setPure(false); return; }
   if (!state.book) return;
-  if (e.key === "ArrowRight") { e.preventDefault(); goTo(state.index + 1); }
-  else if (e.key === "ArrowLeft") { e.preventDefault(); goTo(state.index - 1); }
-  else if (e.key === "+" || e.key === "=") { e.preventDefault(); setFont(state.fontSize + 1); }
+  const paged = state.novelMode === "paged";
+  if (e.key === "ArrowRight") {
+    e.preventDefault();
+    if (paged) pageStep(1); else goTo(state.index + 1);
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    if (paged) pageStep(-1); else goTo(state.index - 1);
+  } else if (e.key === "+" || e.key === "=") { e.preventDefault(); setFont(state.fontSize + 1); }
   else if (e.key === "-") { e.preventDefault(); setFont(state.fontSize - 1); }
 });
 
@@ -288,6 +362,42 @@ $("#btn-quit").addEventListener("click", async () => {
   try { await post("/api/shutdown", {}); } catch (e) { /* ignore */ }
   document.body.innerHTML =
     '<div style="height:100vh;display:grid;place-items:center;color:#8b94a7;font-size:15px;font-family:Segoe UI,Microsoft YaHei">服务已关闭，可以关掉这个窗口了</div>';
+});
+
+/* ---------------- 双页模式的滚动 / 尺寸 ---------------- */
+let wheelLock = 0;
+
+const novelStage = document.querySelector(".novel-stage");
+novelStage.addEventListener("wheel", (e) => {
+  if (state.novelMode !== "paged" || !state.book) return;
+  if (Math.abs(e.deltaY) < 8) return;
+  e.preventDefault();
+  const now = Date.now();
+  if (now - wheelLock < 240) return;
+  wheelLock = now;
+  pageStep(e.deltaY > 0 ? 1 : -1);
+}, { passive: false });
+
+novelStage.addEventListener("scroll", () => {
+  if (state.novelMode !== "paged" || !state.book) return;
+  const pageWidth = Math.max(1, novelStage.clientWidth);
+  state.page = Math.round(novelStage.scrollLeft / pageWidth);
+  state.pageCount = Math.max(1, Math.ceil(novelStage.scrollWidth / pageWidth));
+  updateFooter();
+}, { passive: true });
+
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (state.novelMode === "paged" && state.book) layoutPaged();
+  }, 150);
+});
+
+window.addEventListener("comicpack:settings", (e) => {
+  state.novelMode = e.detail && e.detail.novel === "paged" ? "paged" : "scroll";
+  if (state.book) applyNovelMode();
+  else updateFooter();
 });
 
 /* ---------------- 初始化 ---------------- */

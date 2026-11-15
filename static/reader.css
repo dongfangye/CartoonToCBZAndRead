@@ -148,7 +148,7 @@ body.pure .reader-foot { display: none; }
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  gap: 6px;
+  gap: var(--reader-gap, 6px);
   max-width: 100%;
 }
 

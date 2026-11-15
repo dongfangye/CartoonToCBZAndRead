@@ -37,7 +37,15 @@ const ZOOM_STEP = 1.25;
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 8;
 const PRELOAD_KEEP = 6;
-const SPREAD_GAP = 6;
+let SPREAD_GAP = 6;
+if (window.ComicPackSettings) {
+  SPREAD_GAP = Math.max(0, Math.min(64, Number(ComicPackSettings.get().gap) || 0));
+}
+window.addEventListener("comicpack:settings", (e) => {
+  SPREAD_GAP = Math.max(0, Math.min(64, Number(e.detail && e.detail.gap) || 0));
+  document.documentElement.style.setProperty("--reader-gap", SPREAD_GAP + "px");
+  if (state.pages.length) applySizing();
+});
 
 /* ---------------- 工具 ---------------- */
 function humanSize(n) {
