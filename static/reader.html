@@ -29,6 +29,7 @@
     <a class="ghost" href="/organize">整理</a>
     <a class="ghost" href="/emby">剧集</a>
     <a class="ghost" href="/play">播放</a>
+    <a class="ghost" href="/novel">小说</a>
   </nav>
 
   <div class="tools">
@@ -66,6 +67,7 @@
     <span class="sep"></span>
 
     <button id="btn-chapters" class="btn btn-sm" title="章节目录">目录</button>
+    <button id="btn-pure" class="btn btn-sm" title="纯净模式：只留目录侧栏">纯净</button>
     <button id="btn-full" class="btn btn-sm" title="全屏（F）">全屏</button>
     <button id="btn-quit" class="ghost">关闭服务</button>
   </div>
@@ -159,6 +161,8 @@
     </div>
   </div>
 </div>
+
+<button id="btn-exit-pure" class="exit-pure hidden" title="退出纯净模式（Esc）">退出纯净</button>
 
 <div id="toast" class="toast"></div>
 <script src="/static/reader.js"></script>

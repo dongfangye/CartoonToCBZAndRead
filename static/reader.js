@@ -494,6 +494,13 @@ function setSidebar(open) {
   updateSidebarVisibility();
 }
 
+/* 纯净模式：隐藏顶栏/底栏，只留目录侧栏 */
+function setPure(on) {
+  document.body.classList.toggle("pure", on);
+  $("#btn-exit-pure").classList.toggle("hidden", !on);
+  if (on) setSidebar(true);
+}
+
 function nextChapter() {
   if (state.chapterIndex >= 0 && state.chapterIndex < state.chapters.length - 1) {
     return openPath(state.chapters[state.chapterIndex + 1].path);
@@ -874,6 +881,8 @@ $("#btn-mode-scroll").addEventListener("click", () => setMode("scroll"));
 $("#btn-chapters").addEventListener("click", () => setSidebar(!state.sidebarOpen));
 $("#btn-chapters-hide").addEventListener("click", () => setSidebar(false));
 $("#chapters-handle").addEventListener("click", () => setSidebar(true));
+$("#btn-pure").addEventListener("click", () => setPure(true));
+$("#btn-exit-pure").addEventListener("click", () => setPure(false));
 $("#btn-next-chapter").addEventListener("click", nextChapter);
 $("#btn-prev-chapter").addEventListener("click", prevChapter);
 
@@ -935,6 +944,7 @@ $("#stage").addEventListener("scroll", onScroll, { passive: true });
 window.addEventListener("keydown", (e) => {
   const pickerOpen = !$("#picker").classList.contains("hidden");
   if (e.key === "Escape") {
+    if (document.body.classList.contains("pure")) { setPure(false); return; }
     if (pickerOpen) closePicker();
     return;
   }

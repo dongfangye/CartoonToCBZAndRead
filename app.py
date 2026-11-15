@@ -11,6 +11,7 @@ app.py — ComicPack 本地 Web 服务
   /organize 整理：按文件夹归置视频、改名，并清理旧目录
   /emby    剧集：填剧名/年份/季，整理成 Emby 剧集结构
   /play    播放：直接播放视频（倍速、音量、拖动进度）
+  /novel   小说：阅读 EPUB / MOBI（目录侧栏、纯净模式）
 
 接口：
   POST /api/browse             弹出 Windows 原生选目录框，返回真实路径
@@ -35,6 +36,9 @@ app.py — ComicPack 本地 Web 服务
   GET  /api/video/stream       视频流（支持 Range，可拖动进度条，适合 4K）
   GET  /api/video/probe        探测编码/容器，判断浏览器能不能播
   POST /api/video/open         用系统默认播放器打开（MKV/HEVC 兜底）
+  POST /api/novel/scan         列出文件夹里的 EPUB / MOBI
+  POST /api/novel/open         解析 EPUB / MOBI，返回章节
+  GET  /api/novel/image        取 EPUB 里的插图
   POST /api/shutdown           关闭服务
 
 只依赖 Python 标准库（zipfile / tkinter / http.server）。
@@ -61,6 +65,7 @@ from urllib.parse import parse_qs, urlparse
 
 import emby
 import namer
+import novel
 import organizer
 import packer
 import reader
@@ -459,6 +464,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("emby.html")
         if path in ("/play", "/play.html"):
             return self._static("play.html")
+        if path in ("/novel", "/novel.html"):
+            return self._static("novel.html")
         if path.startswith("/static/"):
             return self._static(path[len("/static/"):])
         if path == "/api/health":
@@ -469,6 +476,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/video/probe":
             query = parse_qs(urlparse(self.path).query)
             return self._json(probe_video((query.get("path") or [""])[0]))
+        if path == "/api/novel/image":
+            query = parse_qs(urlparse(self.path).query)
+            data = novel.image_bytes((query.get("book") or [""])[0],
+                                     (query.get("src") or [""])[0])
+            if not data:
+                return self._json({"ok": False, "error": "没有图片"}, 404)
+            body, ctype = data
+            return self._send(200, body, ctype, cache="public, max-age=3600")
         if path == "/api/library/cover":
             query = parse_qs(urlparse(self.path).query)
             target = (query.get("path") or [""])[0]
@@ -565,6 +580,10 @@ class Handler(BaseHTTPRequestHandler):
                                                   data.get("plan") or {}))
             if path == "/api/video/open":
                 return self._json(open_video(data.get("path") or ""))
+            if path == "/api/novel/scan":
+                return self._json(novel.scan(data.get("path") or ""))
+            if path == "/api/novel/open":
+                return self._json(novel.open_book(data.get("path") or ""))
             if path == "/api/video/list":
                 return self._json(video_list(data.get("path") or ""))
             if path == "/api/emby/scan":

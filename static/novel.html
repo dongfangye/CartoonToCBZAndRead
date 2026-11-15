@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComicPack · 小说</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/reader.css">
+<link rel="stylesheet" href="/static/novel.css">
+</head>
+<body>
+
+<header class="topbar reader-bar novel-bar">
+  <div class="brand">
+    <span class="logo">📖</span>
+    <div class="brand-text">
+      <h1>ComicPack <span class="tag">小说</span></h1>
+      <p>
+        <span id="book-title" title="">未打开小说</span>
+        <span id="book-meta" class="doc-count hidden"></span>
+      </p>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a class="ghost" href="/">打包</a>
+    <a class="ghost" href="/reader">阅读</a>
+    <a class="ghost" href="/rename">改名</a>
+    <a class="ghost" href="/organize">整理</a>
+    <a class="ghost" href="/emby">剧集</a>
+    <a class="ghost" href="/play">播放</a>
+    <a class="ghost" href="/novel" aria-current="page">小说</a>
+  </nav>
+
+  <div class="tools">
+    <button id="btn-open-dir" class="btn btn-primary btn-sm">打开小说文件夹…</button>
+    <span class="sep"></span>
+    <div class="zoom">
+      <button id="btn-font-down" class="btn btn-sm" title="缩小字号（-）">A−</button>
+      <span id="font-label" class="zoom-label">18</span>
+      <button id="btn-font-up" class="btn btn-sm" title="放大字号（+）">A+</button>
+    </div>
+    <span class="sep"></span>
+    <button id="btn-pure" class="btn btn-sm" title="纯净模式：只留侧边栏">纯净</button>
+    <button id="btn-quit" class="ghost">关闭服务</button>
+  </div>
+</header>
+
+<div class="reader-body novel-body">
+  <aside id="novel-toc" class="chapters novel-toc" aria-label="目录">
+    <div class="chapters-head">
+      <span class="chapters-title">目录</span>
+      <span id="toc-count" class="chapters-count">0</span>
+      <button id="btn-back-shelf" class="chapter-x hidden" title="回到书库">‹</button>
+    </div>
+    <ul id="novel-list" class="chapter-list"></ul>
+  </aside>
+
+  <button id="toc-handle" class="chapters-handle hidden" title="显示目录">目录</button>
+
+  <section class="novel-stage">
+    <div id="novel-empty" class="reader-empty">
+      <div class="empty-icon">📚</div>
+      <h2>打开一个小说文件夹</h2>
+      <p>递归找出里面所有 <b>.epub</b> / <b>.mobi</b>，选一本开始阅读；左侧目录可以切换章节。</p>
+      <div class="path-row novel-path">
+        <input id="path" type="text" spellcheck="false"
+               placeholder="粘贴小说文件夹路径，例如 D:\小说">
+        <button id="btn-scan" class="btn">打开</button>
+      </div>
+      <div class="empty-actions">
+        <button id="btn-empty-open" class="btn btn-primary">打开小说文件夹…</button>
+      </div>
+      <p class="empty-hint">快捷键：← → 上一章/下一章 · + − 字号 · Esc 退出纯净模式</p>
+    </div>
+
+    <article id="novel-article" class="novel-article hidden"></article>
+    <div id="novel-error" class="page-error hidden"></div>
+  </section>
+</div>
+
+<footer class="reader-foot novel-foot">
+  <div class="foot-info">
+    <span id="novel-progress">未打开小说</span>
+    <span class="hint">← → 上一章 / 下一章 · Esc 退出纯净模式</span>
+  </div>
+</footer>
+
+<button id="btn-exit-pure" class="exit-pure hidden" title="退出纯净模式（Esc）">退出纯净</button>
+
+<div id="toast" class="toast"></div>
+<script src="/static/novel.js"></script>
+</body>
+</html>

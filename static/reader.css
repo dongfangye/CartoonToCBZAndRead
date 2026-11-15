@@ -5,6 +5,10 @@ body { overflow: hidden; }
 /* ---------------- 顶栏 ---------------- */
 .reader-bar { gap: 12px; padding: 10px 16px 9px; flex-wrap: wrap; row-gap: 8px; }
 
+/* ---------------- 纯净模式：只留侧边栏 ---------------- */
+body.pure .reader-bar,
+body.pure .reader-foot { display: none; }
+
 .reader-bar a { -webkit-app-region: no-drag; text-decoration: none; }
 
 .reader-bar .brand-text p {

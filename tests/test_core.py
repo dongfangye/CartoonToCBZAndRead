@@ -840,6 +840,45 @@ class HttpTest(unittest.TestCase):
         self.assertTrue(os.path.isdir(os.path.join(root, "其他")))
         self.assertFalse(os.path.exists(os.path.join(root, "A")))
 
+    def test_novel_page_and_api(self):
+        status, _ctype, body = self.get("/novel")
+        self.assertEqual(status, 200)
+        self.assertIn(b"novel.js", body)
+
+        folder = os.path.join(self.tmp, "小说")
+        os.makedirs(folder)
+        book = os.path.join(folder, "书.epub")
+        with zipfile.ZipFile(book, "w") as zf:
+            zf.writestr("META-INF/container.xml",
+                        '<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>')
+            zf.writestr("c.opf",
+                        '<package xmlns="http://www.idpf.org/2007/opf">'
+                        '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                        '<dc:title>HTTP书</dc:title></metadata>'
+                        '<manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>'
+                        '<item id="i" href="i.png" media-type="image/png"/></manifest>'
+                        '<spine><itemref idref="a"/></spine></package>')
+            zf.writestr("a.xhtml",
+                        '<html><head><title>第一章</title></head>'
+                        '<body><p>正文</p><img src="i.png"/></body></html>')
+            zf.writestr("i.png", JPG)
+
+        scan = self.post("/api/novel/scan", {"path": folder})
+        self.assertTrue(scan["ok"], scan)
+        self.assertEqual(scan["totals"]["books"], 1)
+
+        opened = self.post("/api/novel/open", {"path": book})
+        self.assertTrue(opened["ok"], opened)
+        self.assertEqual(opened["chapters"][0]["title"], "第一章")
+        self.assertIn("/api/novel/image?", opened["chapters"][0]["html"])
+
+        url = ("/api/novel/image?book=" + urllib.parse.quote(book, safe="")
+               + "&src=i.png")
+        status, ctype, data = self.get(url)
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "image/png")
+        self.assertEqual(data, JPG)
+
     def test_scan_error_returns_json_not_500(self):
         from unittest import mock
 

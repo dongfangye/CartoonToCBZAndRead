@@ -777,3 +777,22 @@ input[type="text"]::placeholder { color: #5b6478; }
   body { overflow: auto; }
   .panel-left { min-height: 320px; }
 }
+
+/* ---------------- 纯净模式浮动的退出按钮（阅读 / 小说共用） ---------------- */
+.exit-pure {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60;
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1px solid #2f4a74;
+  background: rgba(20, 26, 36, .92);
+  color: #9fc0ff;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: .55;
+  transition: opacity .15s, background .15s;
+}
+
+.exit-pure:hover { opacity: 1; background: #16202e; }

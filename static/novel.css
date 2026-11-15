@@ -1,0 +1,77 @@
+/* ComicPack — 小说阅读页 */
+
+body { overflow: hidden; }
+
+.novel-body { position: relative; overflow: hidden; }
+
+.novel-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: #0a0c10;
+}
+
+.novel-stage::-webkit-scrollbar { width: 10px; }
+.novel-stage::-webkit-scrollbar-thumb {
+  background: #2a3140;
+  border-radius: 10px;
+  border: 3px solid #0a0c10;
+}
+
+.novel-article {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 36px 44px 110px;
+  color: #d6dce7;
+  font-size: 18px;
+  line-height: 1.95;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.novel-article h1,
+.novel-article h2,
+.novel-article h3 {
+  color: #f0f4fb;
+  line-height: 1.4;
+  margin: 1.4em 0 .8em;
+}
+
+.novel-article p { margin: 0 0 .9em; }
+.novel-article img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.4em auto;
+}
+.novel-article blockquote {
+  margin: 1em 0;
+  padding: .2em 1em;
+  border-left: 3px solid #2f4a74;
+  color: #9aa4b8;
+  background: #0f141c;
+}
+.novel-article a { color: #8fb6ff; }
+.novel-article table { border-collapse: collapse; margin: 1em auto; }
+.novel-article td, .novel-article th {
+  border: 1px solid #2a3242;
+  padding: 4px 10px;
+}
+
+.novel-path { margin: 14px 0 4px; max-width: 560px; }
+
+/* 侧栏里的书 / 章节条目沿用 .chapter-list 的样式 */
+.novel-toc .chapter-name { white-space: normal; }
+
+.cs-book-meta {
+  color: #6c7689;
+  font-size: 11px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ---------------- 纯净模式：只留侧边栏 ---------------- */
+body.pure .novel-bar,
+body.pure .novel-foot { display: none; }
+
+body.pure .novel-stage { padding-bottom: 0; }

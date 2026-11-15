@@ -124,6 +124,30 @@
 - 自动记住每个文件的阅读进度与上次用的模式（存在浏览器 localStorage 里）
 - 只读：阅读过程不会改动、解压或重新压缩原文件
 
+### 纯净模式
+
+点顶栏「**纯净**」后，顶栏和底栏全部隐藏，只留**左侧目录**和画面；右下角有「退出纯净」小按钮，
+或按 `Esc` 退出。
+
+## 小说（EPUB / MOBI）
+
+顶部「小说」：递归找文件夹里的 `.epub` / `.mobi`，左侧目录切章，正文按章节渲染。
+
+![小说阅读（纯净模式）](docs/ui-novel.png)
+
+1. 选文件夹 → 左侧列出所有小说，点一本打开
+2. 左侧目录显示章节（EPUB 按 spine 顺序，MOBI 按分页符拆分），点章节切换
+3. `←` `→` 上一章 / 下一章，`+` `-` 调字号，`Esc` 退出纯净模式
+4. 点「纯净」隐藏顶栏/底栏，只留侧边栏；右下角「退出纯净」或 `Esc` 恢复
+
+| 项 | 说明 |
+| --- | --- |
+| EPUB | 解析 `container.xml` → OPF → spine；插图从原包里取，脚本/样式/事件属性会被清理 |
+| MOBI | 解析 PalmDB / MOBI 头，PalmDOC 解压；HUFF/CDIC 压缩和 DRM 会给出提示 |
+| 书库 | 递归扫描子文件夹，按自然排序列出 |
+| 进度 | 每本书的章节位置单独记录 |
+| 排版 | 内置舒适排版（可调字号），不套用 EPUB 自带 CSS |
+
 ## 视频改名
 
 手动改名：选一个文件夹，**只列这一层**的视频，双击文件名直接改，点「确认改名」才落盘。
@@ -231,6 +255,7 @@ reader.py       封面墙扫描（递归 + 封面）、打开 CBZ / ZIP、按页
 namer.py        手动改名（列视频 / 改名 / 回滚）+ 剧集解析（给 Emby 页用）
 organizer.py    视频整理：扫描 / 计划 / 执行 / 回滚（同盘移动）
 emby.py         剧集整理：扫描 / 预览 / 建 剧名/Season 01/ 并移动改名
+novel.py        小说阅读：解析 EPUB / MOBI，清洗 HTML，取插图
 static/
   index.html    打包页
   reader.html   阅读页（封面墙 + 阅读器）
@@ -238,6 +263,7 @@ static/
   organize.html 视频整理页
   emby.html     Emby 剧集页
   play.html     播放页
+  novel.html    小说阅读页
   cover-default.svg  默认封面
   style.css     公共样式
   app.js        打包页逻辑
@@ -249,6 +275,8 @@ static/
   emby.js       剧集页逻辑
   play.css      播放页样式
   play.js       播放页逻辑
+  novel.css     小说页样式
+  novel.js      小说页逻辑
 tests/          单元测试（标准库 unittest）
 docs/           界面截图
 启动.bat        双击启动
@@ -282,6 +310,9 @@ docs/           界面截图
 | GET | `/api/video/stream?path=` | 视频流：支持 `Range`（206），4K 拖动进度用 |
 | GET | `/api/video/probe?path=` | 探测编码/容器（ffprobe），返回浏览器能不能播 |
 | POST | `/api/video/open` | 用系统默认播放器打开（MKV/HEVC 兜底） |
+| POST | `/api/novel/scan` | 小说：递归列出文件夹里的 `.epub` / `.mobi` |
+| POST | `/api/novel/open` | 小说：解析 EPUB / MOBI，返回标题、作者、章节 HTML |
+| GET | `/api/novel/image?book=&src=` | 从 EPUB 包里取章节插图 |
 | POST | `/api/shutdown` | 关闭服务 |
 
 ## 测试
@@ -297,6 +328,7 @@ python -m unittest discover -s tests -v
 改名执行与冲突跳过（含交换名字、保留扩展名、整体回滚）、视频整理（扫描 / 保留目录 / 未归类进「其他」/ 重名加序号 / 移动失败回滚 / 删除失败保留）、
 Emby 剧集（只扫一层 / 括号集数 / 用户填剧名 / 取消单个 / 强制按顺序编号 / 缺号 / 建 Season 目录 / 失败回滚）、
 视频流（Range 206 / 后缀范围 / 越界 416 / 递归视频列表 / 编码探测）、
+小说（EPUB container/OPF/spine、MOBI PalmDOC、HTML 清洗、插图代理）、
 坏包/空包、阅读会话上限，以及 HTTP 层的打开 / 取页 / 越界 404 /
 封面墙扫描与封面取图 / 递归打包 / 改名 / 整理 / 剧集 /
 异常兜底（扫描失败返回 JSON、GET 异常落日志、残留 `.part` 清理）。
@@ -318,6 +350,9 @@ Emby 剧集（只扫一层 / 括号集数 / 用户填剧名 / 取消单个 / 强
   子文件夹里的视频不会被处理；不联网刮削，剧名/年份需要你自己填
 - 不支持加密的 zip；不会生成 `ComicInfo.xml` 元数据
 - 阅读器只做展示，不做图片重压缩；竖屏模式依赖浏览器 `loading="lazy"` 懒加载
+- 小说页只保留正文和插图：EPUB 自带的 CSS、字体、复杂排版不会套用；
+  MOBI 只支持未加密的 PalmDOC 压缩，HUFF/CDIC 压缩和 DRM 会提示无法打开，MOBI 插图也不显示
+- 小说/漫画的「纯净模式」只隐藏界面按钮，不改变文件内容
 
 ## 异常退出后出现 500 怎么办
 
