@@ -863,6 +863,10 @@ class HttpTest(unittest.TestCase):
                         '<body><p>正文</p><img src="i.png"/></body></html>')
             zf.writestr("i.png", JPG)
 
+        cover = os.path.join(folder, "书.jpg")
+        with open(cover, "wb") as fh:
+            fh.write(JPG)
+
         scan = self.post("/api/novel/scan", {"path": folder})
         self.assertTrue(scan["ok"], scan)
         self.assertEqual(scan["totals"]["books"], 1)
@@ -877,6 +881,12 @@ class HttpTest(unittest.TestCase):
         status, ctype, data = self.get(url)
         self.assertEqual(status, 200)
         self.assertEqual(ctype, "image/png")
+        self.assertEqual(data, JPG)
+
+        status, ctype, data = self.get(
+            "/api/novel/cover?path=" + urllib.parse.quote(book, safe=""))
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "image/jpeg")
         self.assertEqual(data, JPG)
 
     def test_scan_error_returns_json_not_500(self):

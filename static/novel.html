@@ -34,6 +34,7 @@
   </nav>
 
   <div class="tools">
+    <button id="btn-shelf" class="btn btn-sm hidden" title="回到书库">‹ 书库</button>
     <button id="btn-open-dir" class="btn btn-primary btn-sm">打开小说文件夹…</button>
     <span class="sep"></span>
     <div class="zoom">
@@ -48,7 +49,7 @@
 </header>
 
 <div class="reader-body novel-body">
-  <aside id="novel-toc" class="chapters novel-toc" aria-label="目录">
+  <aside id="novel-toc" class="chapters novel-toc hidden" aria-label="目录">
     <div class="chapters-head">
       <span class="chapters-title">目录</span>
       <span id="toc-count" class="chapters-count">0</span>
@@ -63,7 +64,7 @@
     <div id="novel-empty" class="reader-empty">
       <div class="empty-icon">📚</div>
       <h2>打开一个小说文件夹</h2>
-      <p>递归找出里面所有 <b>.epub</b> / <b>.mobi</b>，选一本开始阅读；左侧目录可以切换章节。</p>
+      <p>递归找出里面所有 <b>.epub</b> / <b>.mobi</b>，带同名封面的书会显示封面图。</p>
       <div class="path-row novel-path">
         <input id="path" type="text" spellcheck="false"
                placeholder="粘贴小说文件夹路径，例如 D:\小说">
@@ -73,6 +74,14 @@
         <button id="btn-empty-open" class="btn btn-primary">打开小说文件夹…</button>
       </div>
       <p class="empty-hint">快捷键：← → 上一章/下一章 · + − 字号 · Esc 退出纯净模式</p>
+    </div>
+
+    <div id="novel-shelf" class="novel-shelf hidden">
+      <div class="novel-shelf-head">
+        <span id="shelf-title" class="lib-title">书库</span>
+        <span id="shelf-count" class="shelf-count"></span>
+      </div>
+      <div id="novel-grid" class="novel-grid"></div>
     </div>
 
     <article id="novel-article" class="novel-article hidden"></article>

@@ -68,45 +68,80 @@ async function scan(path) {
     state.index = 0;
     localStorage.setItem(LS_ROOT, r.root);
     $("#path").value = r.root;
-    $("#book-title").textContent = "书库";
-    $("#book-meta").classList.add("hidden");
-    $("#novel-article").classList.add("hidden");
-    $("#novel-empty").classList.remove("hidden");
-    $("#btn-back-shelf").classList.add("hidden");
-    renderShelf();
-    updateFooter();
+    showShelf();
   } catch (e) {
     toast(e.message);
   }
 }
 
+/* 书库视图：主区域显示封面墙，目录侧栏收起 */
+function showShelf() {
+  state.book = null;
+  $("#book-title").textContent = "书库";
+  $("#book-meta").classList.add("hidden");
+  $("#novel-article").classList.add("hidden");
+  $("#novel-toc").classList.add("hidden");
+  $("#btn-back-shelf").classList.add("hidden");
+  $("#btn-shelf").classList.add("hidden");
+  document.title = "ComicPack · 小说";
+  renderShelf();
+  updateFooter();
+  hideDocError();
+}
+
 function renderShelf() {
-  const list = $("#novel-list");
-  list.innerHTML = "";
-  $("#toc-count").textContent = String(state.books.length);
+  const grid = $("#novel-grid");
+  grid.innerHTML = "";
+  $("#shelf-count").textContent = String(state.books.length);
+  const shelf = $("#novel-shelf");
+  const empty = $("#novel-empty");
+
   if (!state.books.length) {
-    const li = document.createElement("li");
-    li.className = "cs-empty";
-    li.textContent = "这个文件夹里没有 EPUB / MOBI";
-    list.appendChild(li);
+    shelf.classList.add("hidden");
+    empty.classList.remove("hidden");
     return;
   }
+  shelf.classList.remove("hidden");
+  empty.classList.add("hidden");
+
   state.books.forEach((book) => {
-    const li = document.createElement("li");
-    li.title = book.path;
+    const card = document.createElement("div");
+    card.className = "novel-card";
+    card.title = book.path;
 
-    const name = document.createElement("span");
-    name.className = "chapter-name";
-    name.textContent = book.name;
+    const wrap = document.createElement("div");
+    wrap.className = "novel-cover-wrap";
 
-    const meta = document.createElement("span");
-    meta.className = "cs-book-meta";
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.alt = book.name;
+    img.src = "/api/novel/cover?path=" + encodeURIComponent(book.path);
+    img.addEventListener("error", () => {
+      img.src = "/static/cover-default.svg";
+      img.classList.add("fallback");
+    });
+
+    const badge = document.createElement("span");
+    badge.className = "novel-badge";
+    badge.textContent = (book.ext || "").replace(".", "").toUpperCase();
+    wrap.append(img, badge);
+
+    const title = document.createElement("div");
+    title.className = "novel-card-title";
+    title.textContent = book.name.replace(/\.(epub|mobi)$/i, "");
+
+    const meta = document.createElement("div");
+    meta.className = "novel-card-meta";
     meta.textContent = book.size_text;
 
-    li.append(name, meta);
-    li.addEventListener("click", () => openBook(book));
-    list.appendChild(li);
+    card.append(wrap, title, meta);
+    card.addEventListener("click", () => openBook(book));
+    grid.appendChild(card);
   });
+}
+
+function hideDocError() {
+  $("#novel-error").classList.add("hidden");
 }
 
 /* ---------------- 打开一本书 ---------------- */
@@ -121,9 +156,12 @@ async function openBook(book) {
     $("#book-meta").textContent = (r.format || "").toUpperCase();
     $("#book-meta").classList.remove("hidden");
     $("#novel-empty").classList.add("hidden");
+    $("#novel-shelf").classList.add("hidden");
     $("#novel-article").classList.remove("hidden");
+    $("#novel-toc").classList.remove("hidden");
     $("#btn-back-shelf").classList.remove("hidden");
-    $("#novel-error").classList.add("hidden");
+    $("#btn-shelf").classList.remove("hidden");
+    hideDocError();
     renderToc();
     renderChapter();
     document.title = `ComicPack · ${r.title || r.name}`;
@@ -226,16 +264,8 @@ $("#btn-empty-open").addEventListener("click", browse);
 $("#btn-scan").addEventListener("click", () => scan());
 $("#path").addEventListener("keydown", (e) => { if (e.key === "Enter") scan(); });
 
-$("#btn-back-shelf").addEventListener("click", () => {
-  state.book = null;
-  $("#novel-article").classList.add("hidden");
-  $("#novel-empty").classList.remove("hidden");
-  $("#btn-back-shelf").classList.add("hidden");
-  $("#book-title").textContent = "书库";
-  $("#book-meta").classList.add("hidden");
-  renderShelf();
-  updateFooter();
-});
+$("#btn-back-shelf").addEventListener("click", showShelf);
+$("#btn-shelf").addEventListener("click", showShelf);
 
 $("#btn-font-up").addEventListener("click", () => setFont(state.fontSize + 1));
 $("#btn-font-down").addEventListener("click", () => setFont(state.fontSize - 1));

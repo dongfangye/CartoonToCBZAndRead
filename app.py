@@ -484,6 +484,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "没有图片"}, 404)
             body, ctype = data
             return self._send(200, body, ctype, cache="public, max-age=3600")
+        if path == "/api/novel/cover":
+            query = parse_qs(urlparse(self.path).query)
+            data = novel.cover_bytes((query.get("path") or [""])[0])
+            if not data:
+                return self._json({"ok": False, "error": "没有封面"}, 404)
+            body, ctype = data
+            return self._send(200, body, ctype, cache="public, max-age=3600")
         if path == "/api/library/cover":
             query = parse_qs(urlparse(self.path).query)
             target = (query.get("path") or [""])[0]

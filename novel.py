@@ -72,6 +72,7 @@ def scan(root: str) -> dict:
                     "size": st.st_size,
                     "size_text": packer.human_size(st.st_size),
                     "ext": os.path.splitext(name)[1].lower(),
+                    "cover": bool(sibling_cover(full)),
                 })
     except OSError as exc:
         return {"ok": False, "error": f"无法读取文件夹：{exc}"}
@@ -190,6 +191,85 @@ def _find(elem, name: str):
 
 def _find_all(elem, name: str):
     return [c for c in elem.iter() if _local(c.tag) == name]
+
+
+_COVER_STEMS = ("cover", "folder", "poster", "front", "封面", "封面图", "封面页")
+_COVER_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
+
+
+def sibling_cover(book_path: str) -> str:
+    """同名图片 / cover.jpg 这类同目录封面。"""
+    folder = os.path.dirname(book_path)
+    stem = os.path.splitext(os.path.basename(book_path))[0]
+    for ext in _COVER_EXTS:
+        cand = os.path.join(folder, stem + ext)
+        if os.path.isfile(cand):
+            return cand
+    for name in _COVER_STEMS:
+        for ext in _COVER_EXTS:
+            cand = os.path.join(folder, name + ext)
+            if os.path.isfile(cand):
+                return cand
+    return ""
+
+
+def _epub_opf(zf):
+    import xml.etree.ElementTree as ET
+
+    container = ET.fromstring(zf.read("META-INF/container.xml"))
+    rootfile = _find(container, "rootfile")
+    if rootfile is None:
+        raise ValueError("EPUB 里找不到 OPF")
+    opf_path = rootfile.attrib.get("full-path", "")
+    opf = ET.fromstring(zf.read(opf_path))
+    return opf, posixpath.dirname(opf_path)
+
+
+def _epub_cover_member(zf) -> str:
+    opf, opf_dir = _epub_opf(zf)
+    manifest = _find(opf, "manifest")
+    items = _find_all(manifest, "item") if manifest is not None else []
+    cover_id = ""
+    for el in _find_all(opf, "meta"):
+        if (el.attrib.get("name") or "").lower() == "cover":
+            cover_id = el.attrib.get("content", "")
+    if cover_id:
+        for it in items:
+            if it.attrib.get("id") == cover_id and it.attrib.get("href"):
+                return posixpath.normpath(posixpath.join(opf_dir, it.attrib["href"]))
+    for it in items:
+        if "cover-image" in (it.attrib.get("properties") or ""):
+            href = it.attrib.get("href")
+            if href:
+                return posixpath.normpath(posixpath.join(opf_dir, href))
+    return ""
+
+
+def cover_bytes(book_path: str):
+    """书的封面：优先同目录同名图片，其次 EPUB 内部 cover-image。"""
+    book_path = packer.normalize_path(book_path)
+    if not book_path or not os.path.isfile(book_path):
+        return None
+
+    sib = sibling_cover(book_path)
+    if sib:
+        try:
+            with open(sib, "rb") as fh:
+                return fh.read(), _MIME.get(os.path.splitext(sib)[1].lower(),
+                                            "application/octet-stream")
+        except OSError:
+            return None
+
+    if os.path.splitext(book_path)[1].lower() == ".epub":
+        try:
+            with zipfile.ZipFile(book_path) as zf:
+                member = _epub_cover_member(zf)
+                if member and member in zf.namelist():
+                    ext = os.path.splitext(member)[1].lower()
+                    return zf.read(member), _MIME.get(ext, "application/octet-stream")
+        except (OSError, KeyError, zipfile.BadZipFile, ValueError):
+            return None
+    return None
 
 
 def _epub_open(path: str) -> dict:

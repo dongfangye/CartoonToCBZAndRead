@@ -138,6 +138,40 @@ class EpubTest(unittest.TestCase):
             self.assertIn("/api/novel/image?", html)
             self.assertTrue(res["chapters"][1]["html"].find("第二章内容") >= 0)
 
+    def test_sibling_cover(self):
+        with workdir() as tmp:
+            path = make_epub(tmp)
+            cover = os.path.join(tmp, "测试.jpg")
+            with open(cover, "wb") as fh:
+                fh.write(b"cover-bytes")
+            data = novel.cover_bytes(path)
+            self.assertIsNotNone(data)
+            self.assertEqual(data[0], b"cover-bytes")
+            self.assertEqual(data[1], "image/jpeg")
+            self.assertTrue(novel.scan(tmp)["items"][0]["cover"])
+
+    def test_internal_cover(self):
+        with workdir() as tmp:
+            path = os.path.join(tmp, "内部封面.epub")
+            with zipfile.ZipFile(path, "w") as zf:
+                zf.writestr("META-INF/container.xml",
+                            '<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>')
+                zf.writestr("c.opf",
+                            '<package xmlns="http://www.idpf.org/2007/opf">'
+                            '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                            '<dc:title>带封面</dc:title></metadata>'
+                            '<meta name="cover" content="img"/>'
+                            '<manifest><item id="c1" href="a.xhtml" media-type="application/xhtml+xml"/>'
+                            '<item id="img" href="cover.png" media-type="image/png"/></manifest>'
+                            '<spine><itemref idref="c1"/></spine></package>')
+                zf.writestr("a.xhtml", "<html><body><p>x</p></body></html>")
+                zf.writestr("cover.png", PNG)
+
+            data = novel.cover_bytes(path)
+            self.assertIsNotNone(data)
+            self.assertEqual(data[0], PNG)
+            self.assertEqual(data[1], "image/png")
+
     def test_image_bytes(self):
         with workdir() as tmp:
             path = make_epub(tmp)
