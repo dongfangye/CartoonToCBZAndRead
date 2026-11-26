@@ -4,7 +4,7 @@
 
 (function () {
   const KEY = "comicpack.settings";
-  const DEFAULTS = { bg: "default", gap: 6, novel: "scroll" };
+  const DEFAULTS = { bg: "default", gap: 6, novel: "scroll", skip: 0 };
   const BGS = [
     { id: "default", name: "默认", color: "" },
     { id: "black", name: "纯黑", color: "#000000", fg: "#d6dce7" },
@@ -56,6 +56,9 @@
     const gap = modal.querySelector("#settings-gap");
     gap.value = String(state.gap);
     modal.querySelector("#settings-gap-label").textContent = state.gap + " px";
+    const skip = modal.querySelector("#settings-skip");
+    skip.value = String(state.skip);
+    modal.querySelector("#settings-skip-label").textContent = state.skip + " 张";
     modal.querySelectorAll("[data-novel]").forEach((b) => {
       b.classList.toggle("active", b.dataset.novel === state.novel);
     });
@@ -80,6 +83,11 @@
           <input id="settings-gap" type="range" min="0" max="64" step="1">
           <span id="settings-gap-label" class="settings-gap-label">6 px</span>
         </div>
+        <div class="settings-row" id="settings-skip-row">
+          <label>跳过前几张</label>
+          <input id="settings-skip" type="range" min="0" max="30" step="1">
+          <span id="settings-skip-label" class="settings-gap-label">0 张</span>
+        </div>
         <div class="settings-row" id="settings-novel-row">
           <label>小说阅读</label>
           <div class="settings-seg">
@@ -87,7 +95,7 @@
             <button data-novel="paged">双页</button>
           </div>
         </div>
-        <div class="settings-tip">设置立即生效，并会记住。</div>
+        <div class="settings-tip">设置立即生效，并会记住。「跳过前几张」用于去掉每话开头重复的封面/广告页。</div>
       </div>`;
     document.body.appendChild(modal);
 
@@ -106,6 +114,9 @@
     modal.querySelector("#settings-gap").addEventListener("input", (e) => {
       set({ gap: Number(e.target.value) });
     });
+    modal.querySelector("#settings-skip").addEventListener("input", (e) => {
+      set({ skip: Number(e.target.value) });
+    });
     modal.querySelectorAll("[data-novel]").forEach((btn) => {
       btn.addEventListener("click", () => set({ novel: btn.dataset.novel }));
     });
@@ -118,6 +129,10 @@
     // 没有小说阅读区时，隐藏小说模式那一行
     if (!document.querySelector(".novel-stage")) {
       modal.querySelector("#settings-novel-row").style.display = "none";
+    }
+    // 小说页没有漫画的「跳过前几张」
+    if (!document.querySelector(".stage")) {
+      modal.querySelector("#settings-skip-row").style.display = "none";
     }
   }
 

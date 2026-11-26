@@ -13,6 +13,9 @@ const state = {
   path: "",
   name: "",
   pages: [],
+  pagesAll: [],
+  offset: 0,
+  skip: 0,
   index: 0,
   mode: "single",      // single | double | scroll
   coverSolo: true,     // 双页模式下第 1 页单独显示
@@ -40,12 +43,19 @@ const ZOOM_MAX = 8;
 const PRELOAD_KEEP = 6;
 let SPREAD_GAP = 6;
 if (window.ComicPackSettings) {
-  SPREAD_GAP = Math.max(0, Math.min(64, Number(ComicPackSettings.get().gap) || 0));
+  const s = ComicPackSettings.get();
+  SPREAD_GAP = Math.max(0, Math.min(64, Number(s.gap) || 0));
+  state.skip = Math.max(0, Math.min(30, Number(s.skip) || 0));
 }
 window.addEventListener("comicpack:settings", (e) => {
   SPREAD_GAP = Math.max(0, Math.min(64, Number(e.detail && e.detail.gap) || 0));
   document.documentElement.style.setProperty("--reader-gap", SPREAD_GAP + "px");
   if (state.pages.length) applySizing();
+  const skip = Math.max(0, Math.min(30, Number(e.detail && e.detail.skip) || 0));
+  if (skip !== state.skip) {
+    state.skip = skip;
+    if (state.pagesAll.length) applySkip(true);
+  }
 });
 
 /* ---------------- 工具 ---------------- */
@@ -84,7 +94,7 @@ async function post(url, body) {
 
 function posKey(path) { return "comicpack.read.pos." + path; }
 
-function pageUrl(i) { return `/api/reader/page/${state.sid}/${i}`; }
+function pageUrl(i) { return `/api/reader/page/${state.sid}/${i + (state.offset || 0)}`; }
 
 function parentOf(p) {
   const norm = String(p || "").replace(/[\\/]+$/, "");
@@ -207,16 +217,20 @@ async function openDoc(r) {
   state.sid = r.id;
   state.path = r.path;
   state.name = r.name;
-  state.pages = r.pages;
+  state.pagesAll = r.pages || [];
+  state.pages = state.pagesAll;
+  state.offset = 0;
   state.index = 0;
+  applySkip(false);
   state.scrollBuiltFor = null;
   state.chapters = r.chapters || [];
   state.chapterIndex = typeof r.chapter_index === "number" ? r.chapter_index : -1;
 
+  const total = state.pages.length;
   $("#doc-name").textContent = r.name;
   $("#doc-name").title = r.path;
-  $("#page-total").textContent = r.page_count;
-  $("#slider").max = String(r.page_count);
+  $("#page-total").textContent = String(total);
+  $("#slider").max = String(Math.max(1, total));
   $("#scroll").innerHTML = "";
 
   document.title = r.name + " · ComicPack";
@@ -238,10 +252,28 @@ async function openDoc(r) {
   setView("reading");
 
   const saved = parseInt(localStorage.getItem(posKey(r.path)) || "0", 10) || 0;
-  const start = Number.isFinite(asked) && asked > 0
-    ? Math.min(asked - 1, r.page_count - 1)
-    : Math.min(Math.max(saved, 0), r.page_count - 1);
+  const start = total
+    ? (Number.isFinite(asked) && asked > 0
+        ? Math.min(asked - 1, total - 1)
+        : Math.min(Math.max(saved, 0), total - 1))
+    : 0;
   await goTo(start, true);
+}
+
+/* ---------------- 跳过前几张图 ---------------- */
+function applySkip(rebuild) {
+  const all = state.pagesAll || [];
+  const max = Math.max(0, all.length - 1);
+  const skip = Math.max(0, Math.min(max, Number(state.skip) || 0));
+  state.offset = skip;
+  const before = state.index;
+  state.pages = all.slice(skip);
+  state.index = Math.min(before, Math.max(0, state.pages.length - 1));
+  if (!rebuild || !state.sid) return;
+  state.scrollBuiltFor = null;
+  $("#scroll").innerHTML = "";
+  renderView();
+  goTo(state.index, true);
 }
 
 /* ---------------- 书架（封面墙） ---------------- */
@@ -299,6 +331,8 @@ function openShelfView() {
     state.sid = null;
   }
   state.pages = [];
+  state.pagesAll = [];
+  state.offset = 0;
   state.index = 0;
   state.chapters = [];
   state.chapterIndex = -1;
