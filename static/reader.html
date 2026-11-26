@@ -33,44 +33,53 @@
   </nav>
 
   <div class="tools">
-    <button id="btn-shelf" class="btn btn-sm hidden" title="返回封面列表">‹ 书架</button>
-    <button id="btn-open-dir" class="btn btn-primary btn-sm">打开漫画文件夹…</button>
-
-    <span class="sep"></span>
+    <button id="btn-shelf" class="icon-btn hidden" title="返回书架">‹</button>
 
     <div class="modes">
-      <button id="btn-mode-single" class="btn btn-sm mode-btn active" title="单页">单页</button>
-      <button id="btn-mode-double" class="btn btn-sm mode-btn" title="双页并排">双页</button>
-      <button id="btn-mode-scroll" class="btn btn-sm mode-btn" title="竖屏连续滚动">竖屏</button>
+      <button id="btn-mode-single" class="icon-btn mode-btn active" title="单页">▭</button>
+      <button id="btn-mode-double" class="icon-btn mode-btn" title="双页并排">▭▭</button>
+      <button id="btn-mode-scroll" class="icon-btn mode-btn" title="竖屏连续滚动">↕</button>
     </div>
 
     <span class="sep"></span>
 
     <div class="pager">
-      <button id="btn-prev" class="btn btn-sm" title="上一页（←）">‹</button>
-      <input id="page-input" type="text" inputmode="numeric" value="1" aria-label="页码">
-      <span class="pager-total">/ <b id="page-total">0</b></span>
-      <button id="btn-next" class="btn btn-sm" title="下一页（→）">›</button>
+      <button id="btn-prev" class="icon-btn" title="上一页（←）">‹</button>
+      <span class="pager-now">
+        <input id="page-input" type="text" inputmode="numeric" value="1" aria-label="页码">
+        <span class="pager-sep">/</span>
+        <b id="page-total">0</b>
+      </span>
+      <button id="btn-next" class="icon-btn" title="下一页（→）">›</button>
     </div>
 
     <span class="sep"></span>
 
     <div class="zoom">
-      <button id="btn-zoom-out" class="btn btn-sm" title="缩小（-）">−</button>
-      <span id="zoom-label" class="zoom-label">100%</span>
-      <button id="btn-zoom-in" class="btn btn-sm" title="放大（+）">+</button>
-      <button id="btn-fit-page" class="btn btn-sm fit-btn active" title="整页显示">整页</button>
-      <button id="btn-fit-w" class="btn btn-sm fit-btn" title="适应宽度">宽度</button>
-      <button id="btn-actual" class="btn btn-sm fit-btn" title="原始尺寸（0）">1:1</button>
+      <button id="btn-zoom-out" class="icon-btn" title="缩小（-）">−</button>
+      <button id="zoom-label" class="zoom-label" type="button" title="缩放方式">100%</button>
+      <button id="btn-zoom-in" class="icon-btn" title="放大（+）">+</button>
+      <div id="zoom-menu" class="popover hidden">
+        <button id="btn-fit-page">整页显示</button>
+        <button id="btn-fit-w">适应宽度</button>
+        <button id="btn-actual">原始尺寸 1:1</button>
+      </div>
     </div>
 
     <span class="sep"></span>
 
-    <button id="btn-chapters" class="btn btn-sm" title="章节目录">目录</button>
-    <button id="btn-settings" class="btn btn-sm" title="阅读设置">设置</button>
-    <button id="btn-pure" class="btn btn-sm" title="纯净模式：只留目录侧栏">纯净</button>
-    <button id="btn-full" class="btn btn-sm" title="全屏（F）">全屏</button>
-    <button id="btn-quit" class="ghost">关闭服务</button>
+    <button id="btn-chapters" class="icon-btn" title="章节目录">☰</button>
+    <button id="btn-settings" class="icon-btn" title="阅读设置">⚙</button>
+    <button id="btn-pure" class="icon-btn" title="纯净模式：只留目录侧栏">◐</button>
+    <button id="btn-full" class="icon-btn" title="全屏（F）">⛶</button>
+
+    <div class="more">
+      <button id="btn-more" class="icon-btn" title="更多">⋯</button>
+      <div id="more-menu" class="popover hidden">
+        <button id="btn-open-dir">打开漫画文件夹…</button>
+        <button id="btn-quit">关闭服务</button>
+      </div>
+    </div>
   </div>
 </header>
 

@@ -34,18 +34,26 @@
   </nav>
 
   <div class="tools">
-    <button id="btn-shelf" class="btn btn-sm hidden" title="回到书库">‹ 书库</button>
-    <button id="btn-open-dir" class="btn btn-primary btn-sm">打开小说文件夹…</button>
-    <span class="sep"></span>
-    <div class="zoom">
-      <button id="btn-font-down" class="btn btn-sm" title="缩小字号（-）">A−</button>
+    <button id="btn-shelf" class="icon-btn hidden" title="返回书库">‹</button>
+
+    <div class="font-ctl">
+      <button id="btn-font-down" class="icon-btn" title="缩小字号（-）">A−</button>
       <span id="font-label" class="zoom-label">18</span>
-      <button id="btn-font-up" class="btn btn-sm" title="放大字号（+）">A+</button>
+      <button id="btn-font-up" class="icon-btn" title="放大字号（+）">A+</button>
     </div>
+
     <span class="sep"></span>
-    <button id="btn-settings" class="btn btn-sm" title="阅读设置">设置</button>
-    <button id="btn-pure" class="btn btn-sm" title="纯净模式：只留侧边栏">纯净</button>
-    <button id="btn-quit" class="ghost">关闭服务</button>
+
+    <button id="btn-settings" class="icon-btn" title="阅读设置">⚙</button>
+    <button id="btn-pure" class="icon-btn" title="纯净模式：只留侧边栏">◐</button>
+
+    <div class="more">
+      <button id="btn-more" class="icon-btn" title="更多">⋯</button>
+      <div id="more-menu" class="popover hidden">
+        <button id="btn-open-dir">打开小说文件夹…</button>
+        <button id="btn-quit">关闭服务</button>
+      </div>
+    </div>
   </div>
 </header>
 

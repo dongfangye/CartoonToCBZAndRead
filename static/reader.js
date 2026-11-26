@@ -37,6 +37,10 @@ const state = {
 const SHELF_PER_PAGE = 25;
 const DEFAULT_COVER = "/static/cover-default.svg";
 
+/* 顶栏自动隐藏（只在阅读中） */
+let topbarHideTimer = null;
+let lastMouseY = 9999;
+
 const ZOOM_STEP = 1.25;
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 8;
@@ -353,10 +357,80 @@ function openShelfView() {
 function setView(view) {
   state.view = view;
   $("#btn-shelf").classList.toggle("hidden", view !== "reading" || !state.shelf);
+  const reading = view === "reading";
+  document.body.classList.toggle("reading-mode", reading);
+  if (reading) {
+    updateBarHeight();
+    showTopbar();
+    scheduleTopbarHide(1800);
+  } else {
+    clearTimeout(topbarHideTimer);
+    showTopbar();
+  }
 }
 
-function renderShelf() {
-  const shelf = state.shelf;
+/* ---------------- 顶栏自动隐藏（类似任务栏） ---------------- */
+function topbarBlocked() {
+  const selectors = ["#picker", "#tag-modal", "#settings-modal", "#more-menu", "#zoom-menu"];
+  return selectors.some((sel) => {
+    const el = document.querySelector(sel);
+    return el && !el.classList.contains("hidden");
+  });
+}
+
+function updateBarHeight() {
+  const bar = document.querySelector(".topbar");
+  if (bar) document.documentElement.style.setProperty("--bar-h", bar.offsetHeight + "px");
+}
+
+function showTopbar() {
+  if (!document.body.classList.contains("bar-hidden")) return;
+  document.body.classList.remove("bar-hidden");
+  window.dispatchEvent(new Event("comicpack:bar"));
+}
+
+function scheduleTopbarHide(delay = 1400) {
+  clearTimeout(topbarHideTimer);
+  topbarHideTimer = setTimeout(() => {
+    if (!document.body.classList.contains("reading-mode")) return;
+    if (topbarBlocked()) { scheduleTopbarHide(1200); return; }
+    const bar = document.querySelector(".topbar");
+    const h = bar ? bar.getBoundingClientRect().height : 0;
+    if (lastMouseY <= h + 6) { scheduleTopbarHide(1200); return; }   // 鼠标还停在顶栏附近
+    document.body.classList.add("bar-hidden");
+    window.dispatchEvent(new Event("comicpack:bar"));
+  }, delay);
+}
+
+window.addEventListener("comicpack:bar", () => {
+  if (state.pages.length) applySizing();
+});
+
+window.addEventListener("resize", updateBarHeight);
+
+window.addEventListener("mousemove", (e) => {
+  lastMouseY = e.clientY;
+  if (!document.body.classList.contains("reading-mode")) return;
+  if (e.clientY <= 8) {                 // 鼠标碰到屏幕顶端 → 滑出
+    showTopbar();
+    scheduleTopbarHide(1800);
+    return;
+  }
+  if (!document.body.classList.contains("bar-hidden")) {
+    scheduleTopbarHide(1400);
+  }
+});
+
+document.addEventListener("mouseleave", () => {
+  if (document.body.classList.contains("reading-mode")) scheduleTopbarHide(500);
+});
+
+function closePopovers() {
+  $("#more-menu").classList.add("hidden");
+  $("#zoom-menu").classList.add("hidden");
+}
+
+function renderShelf() {  const shelf = state.shelf;
   if (!shelf) return;
 
   const items = shelfVisibleItems();
@@ -729,7 +803,14 @@ function setSidebar(open) {
 function setPure(on) {
   document.body.classList.toggle("pure", on);
   $("#btn-exit-pure").classList.toggle("hidden", !on);
-  if (on) setSidebar(true);
+  $("#btn-pure").classList.toggle("active", on);
+  if (on) {
+    clearTimeout(topbarHideTimer);
+    setSidebar(true);
+  } else {
+    showTopbar();
+    if (state.view === "reading") scheduleTopbarHide(1500);
+  }
 }
 
 function nextChapter() {
@@ -1109,6 +1190,29 @@ $("#btn-mode-single").addEventListener("click", () => setMode("single"));
 $("#btn-mode-double").addEventListener("click", () => setMode("double"));
 $("#btn-mode-scroll").addEventListener("click", () => setMode("scroll"));
 
+/* 顶栏弹出菜单 */
+$("#btn-more").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const menu = $("#more-menu");
+  const open = menu.classList.contains("hidden");
+  closePopovers();
+  if (open) menu.classList.remove("hidden");
+  showTopbar();
+});
+$("#zoom-label").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const menu = $("#zoom-menu");
+  const open = menu.classList.contains("hidden");
+  closePopovers();
+  if (open) menu.classList.remove("hidden");
+  showTopbar();
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".more") && !e.target.closest(".zoom")) closePopovers();
+});
+$("#more-menu").addEventListener("click", closePopovers);
+$("#zoom-menu").addEventListener("click", closePopovers);
+
 $("#btn-chapters").addEventListener("click", () => setSidebar(!state.sidebarOpen));
 $("#btn-chapters-hide").addEventListener("click", () => setSidebar(false));
 $("#chapters-handle").addEventListener("click", () => setSidebar(true));
@@ -1218,6 +1322,8 @@ window.addEventListener("keydown", (e) => {
   const pickerOpen = !$("#picker").classList.contains("hidden");
   const tagOpen = !$("#tag-modal").classList.contains("hidden");
   if (e.key === "Escape") {
+    if (!$("#more-menu").classList.contains("hidden") ||
+        !$("#zoom-menu").classList.contains("hidden")) { closePopovers(); return; }
     if (tagOpen) { closeTagEditor(); return; }
     if (document.body.classList.contains("pure")) { setPure(false); return; }
     if (pickerOpen) closePicker();

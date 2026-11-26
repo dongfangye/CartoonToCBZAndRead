@@ -899,3 +899,86 @@ body.reader-tinted .reader-empty { color: var(--reader-fg, #8b94a7); }
 /* 封面下方标题：设置里可以统一隐藏 */
 body.hide-cover-titles .shelf-name,
 body.hide-cover-titles .novel-card-title { display: none; }
+
+/* ---------------- 顶栏图标化 / 弹出菜单 / 自动隐藏 ---------------- */
+.icon-btn {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #cfd6e4;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.icon-btn:hover { background: #1b212c; border-color: var(--line); color: #fff; }
+.icon-btn.active { border-color: #35507d; background: #16202e; color: #cfe0ff; }
+
+.zoom-label {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.zoom-label:hover { color: #fff; }
+
+.pager-now {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-now b { color: #b6bfd1; font-weight: 600; }
+.pager-sep { color: #5c667a; }
+
+.font-ctl { display: flex; align-items: center; gap: 2px; }
+
+.more, .zoom { position: relative; }
+
+.popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 80;
+  min-width: 176px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #10141b;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
+}
+
+.popover button {
+  text-align: left;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #cfd6e4;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.popover button:hover { background: #1b212c; color: #fff; }
+
+/* 只在「阅读中」自动隐藏顶栏：像任务栏一样滑上去，内容自动铺满 */
+body.reading-mode .topbar {
+  transition: margin-top .22s ease;
+}
+
+body.reading-mode.bar-hidden .topbar {
+  margin-top: calc(-1 * var(--bar-h, 64px));
+}

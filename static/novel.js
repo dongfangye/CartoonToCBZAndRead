@@ -25,6 +25,65 @@ if (window.ComicPackSettings) {
   if (s && s.novel === "paged") state.novelMode = "paged";
 }
 
+/* 顶栏自动隐藏（只在阅读中） */
+let topbarHideTimer = null;
+let lastMouseY = 9999;
+
+function topbarBlocked() {
+  const selectors = ["#settings-modal", "#more-menu"];
+  return selectors.some((sel) => {
+    const el = document.querySelector(sel);
+    return el && !el.classList.contains("hidden");
+  });
+}
+
+function showTopbar() {
+  if (!document.body.classList.contains("bar-hidden")) return;
+  document.body.classList.remove("bar-hidden");
+  window.dispatchEvent(new Event("comicpack:bar"));
+}
+
+function updateBarHeight() {
+  const bar = document.querySelector(".topbar");
+  if (bar) document.documentElement.style.setProperty("--bar-h", bar.offsetHeight + "px");
+}
+
+function scheduleTopbarHide(delay = 1400) {
+  clearTimeout(topbarHideTimer);
+  topbarHideTimer = setTimeout(() => {
+    if (!document.body.classList.contains("reading-mode")) return;
+    if (topbarBlocked()) { scheduleTopbarHide(1200); return; }
+    const bar = document.querySelector(".topbar");
+    const h = bar ? bar.getBoundingClientRect().height : 0;
+    if (lastMouseY <= h + 6) { scheduleTopbarHide(1200); return; }
+    document.body.classList.add("bar-hidden");
+    window.dispatchEvent(new Event("comicpack:bar"));
+  }, delay);
+}
+
+window.addEventListener("comicpack:bar", () => {
+  if (state.book && state.novelMode === "paged") layoutPaged();
+});
+
+window.addEventListener("resize", updateBarHeight);
+
+window.addEventListener("mousemove", (e) => {
+  lastMouseY = e.clientY;
+  if (!document.body.classList.contains("reading-mode")) return;
+  if (e.clientY <= 8) {
+    showTopbar();
+    scheduleTopbarHide(1800);
+    return;
+  }
+  if (!document.body.classList.contains("bar-hidden")) {
+    scheduleTopbarHide(1400);
+  }
+});
+
+document.addEventListener("mouseleave", () => {
+  if (document.body.classList.contains("reading-mode")) scheduleTopbarHide(500);
+});
+
 function toast(msg, ms = 3200) {
   const el = $("#toast");
   el.textContent = msg;
@@ -85,6 +144,9 @@ async function scan(path) {
 /* 书库视图：主区域显示封面墙，目录侧栏收起 */
 function showShelf() {
   state.book = null;
+  document.body.classList.remove("reading-mode");
+  clearTimeout(topbarHideTimer);
+  showTopbar();
   const stage = document.querySelector(".novel-stage");
   stage.classList.remove("paged");
   $("#novel-article").classList.remove("paged");
@@ -183,6 +245,10 @@ async function openBook(book) {
     renderToc();
     renderChapter();
     applyNovelMode();
+    document.body.classList.add("reading-mode");
+    updateBarHeight();
+    showTopbar();
+    scheduleTopbarHide(1800);
     document.title = `ComicPack · ${r.title || r.name}`;
   } catch (e) {
     toast(e.message);
@@ -360,8 +426,17 @@ function setPure(on) {
   state.pure = on;
   document.body.classList.toggle("pure", on);
   $("#btn-exit-pure").classList.toggle("hidden", !on);
-  $("#btn-pure").classList.toggle("btn-primary", on);
+  $("#btn-pure").classList.toggle("active", on);
+  if (on) clearTimeout(topbarHideTimer);
+  else {
+    showTopbar();
+    if (state.book) scheduleTopbarHide(1500);
+  }
   updateFooter();
+}
+
+function closePopovers() {
+  $("#more-menu").classList.add("hidden");
 }
 
 /* ---------------- 绑定 ---------------- */
@@ -380,9 +455,27 @@ $("#btn-font-down").addEventListener("click", () => setFont(state.fontSize - 1))
 $("#btn-pure").addEventListener("click", () => setPure(true));
 $("#btn-exit-pure").addEventListener("click", () => setPure(false));
 
+/* 顶栏「更多」菜单 */
+$("#btn-more").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const menu = $("#more-menu");
+  const open = menu.classList.contains("hidden");
+  closePopovers();
+  if (open) menu.classList.remove("hidden");
+  showTopbar();
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".more")) closePopovers();
+});
+$("#more-menu").addEventListener("click", closePopovers);
+
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-  if (e.key === "Escape") { setPure(false); return; }
+  if (e.key === "Escape") {
+    if (!$("#more-menu").classList.contains("hidden")) { closePopovers(); return; }
+    setPure(false);
+    return;
+  }
   if (!state.book) return;
   const paged = state.novelMode === "paged";
   if (e.key === "ArrowRight") {
