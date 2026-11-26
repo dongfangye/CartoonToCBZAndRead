@@ -488,12 +488,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "-") { e.preventDefault(); setFont(state.fontSize - 1); }
 });
 
-$("#btn-quit").addEventListener("click", async () => {
-  if (!confirm("关闭本地服务？关闭后页面将无法继续使用。")) return;
-  try { await post("/api/shutdown", {}); } catch (e) { /* ignore */ }
-  document.body.innerHTML =
-    '<div style="height:100vh;display:grid;place-items:center;color:#8b94a7;font-size:15px;font-family:Segoe UI,Microsoft YaHei">服务已关闭，可以关掉这个窗口了</div>';
-});
+$("#btn-quit").addEventListener("click", () => ComicPackShutdown());
 
 /* ---------------- 双页模式的滚动 / 尺寸 ---------------- */
 let wheelLock = 0;
