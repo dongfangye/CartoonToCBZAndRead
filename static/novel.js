@@ -91,13 +91,21 @@ function showShelf() {
   $("#book-title").textContent = "书库";
   $("#book-meta").classList.add("hidden");
   $("#novel-article").classList.add("hidden");
-  $("#novel-toc").classList.add("hidden");
-  $("#btn-back-shelf").classList.add("hidden");
+  showToc(false);
   $("#btn-shelf").classList.add("hidden");
   document.title = "ComicPack · 小说";
   renderShelf();
   updateFooter();
   hideDocError();
+}
+
+/* 目录侧栏：收起后左边缘留一个「目录」把手，点它再展开 */
+function showToc(open) {
+  $("#novel-toc").classList.toggle("hidden", !open);
+  $("#toc-handle").classList.toggle("hidden", open || !state.book);
+  if (state.novelMode === "paged" && state.book) {
+    setTimeout(layoutPaged, 60);
+  }
 }
 
 function renderShelf() {
@@ -169,8 +177,7 @@ async function openBook(book) {
     $("#novel-empty").classList.add("hidden");
     $("#novel-shelf").classList.add("hidden");
     $("#novel-article").classList.remove("hidden");
-    $("#novel-toc").classList.remove("hidden");
-    $("#btn-back-shelf").classList.remove("hidden");
+    showToc(true);
     $("#btn-shelf").classList.remove("hidden");
     hideDocError();
     renderToc();
@@ -250,27 +257,57 @@ function layoutPaged() {
   const gap = Math.max(0, Math.min(64, Number(settings().gap) || 0));
   const width = stage.clientWidth;
   const height = stage.clientHeight;
-  const col = Math.max(220, Math.floor((width - gap) / 2));
+  // 栏宽 = 半屏 - 间隙：两栏 + 间隙正好一屏；实际列宽会由浏览器补齐，
+  // 所以翻页宽度用「一屏 + 间隙」，正好落在下一栏的起点，不会切掉文字。
+  const col = Math.max(200, Math.floor(width / 2 - gap));
   art.style.setProperty("--novel-col", col + "px");
   art.style.setProperty("--reader-gap", gap + "px");
   art.style.height = Math.max(160, height) + "px";
+
+  const oldPad = art.querySelector(".novel-pad-column");
+  if (oldPad) oldPad.remove();
+
   requestAnimationFrame(() => {
-    state.pageCount = Math.max(1, Math.ceil(stage.scrollWidth / Math.max(1, stage.clientWidth)));
-    updateFooter();
+    const colNow = Math.floor((stage.clientWidth - gap) / 2);
+    const cols = Math.max(1, Math.ceil((stage.scrollWidth + gap) / Math.max(1, colNow + gap)));
+    // 列数是奇数时补一个空栏，保证最后一页也是「左内容 + 右空白」，
+    // 不会把上一页的最后一栏重复显示一遍。
+    if (cols % 2 === 1) {
+      const pad = document.createElement("div");
+      pad.className = "novel-pad-column";
+      art.appendChild(pad);
+    }
+    requestAnimationFrame(() => {
+      state.pageCount = Math.max(1, Math.ceil(stage.scrollWidth / Math.max(1, stage.clientWidth + gap)));
+      updateFooter();
+    });
   });
 }
 
-function pageStep(dir) {
+function pageMetrics() {
   const stage = document.querySelector(".novel-stage");
-  if (!stage.classList.contains("paged")) return;
-  const pageWidth = Math.max(1, stage.clientWidth);
-  const pages = Math.max(1, Math.ceil(stage.scrollWidth / pageWidth));
-  const current = Math.round(stage.scrollLeft / pageWidth);
+  const gap = Math.max(0, Math.min(64, Number(settings().gap) || 0));
+  const width = Math.max(1, stage.clientWidth);
+  const pageWidth = width + gap;
+  return {
+    stage, width, gap, pageWidth,
+    maxScroll: Math.max(0, stage.scrollWidth - width),
+    pages: Math.max(1, Math.ceil(stage.scrollWidth / pageWidth)),
+  };
+}
+
+function pageStep(dir) {
+  const m = pageMetrics();
+  if (!m.stage.classList.contains("paged")) return;
+  const current = Math.round(m.stage.scrollLeft / m.pageWidth);
   const next = current + dir;
   if (next < 0) { goTo(state.index - 1); return; }
-  if (next >= pages) { goTo(state.index + 1); return; }
+  if (next >= m.pages) { goTo(state.index + 1); return; }
   state.page = next;
-  stage.scrollTo({ left: next * pageWidth, behavior: "smooth" });
+  m.stage.scrollTo({
+    left: Math.min(next * m.pageWidth, m.maxScroll),
+    behavior: "smooth",
+  });
   updateFooter();
 }
 
@@ -333,7 +370,8 @@ $("#btn-empty-open").addEventListener("click", browse);
 $("#btn-scan").addEventListener("click", () => scan());
 $("#path").addEventListener("keydown", (e) => { if (e.key === "Enter") scan(); });
 
-$("#btn-back-shelf").addEventListener("click", showShelf);
+$("#btn-toc-hide").addEventListener("click", () => showToc(false));
+$("#toc-handle").addEventListener("click", () => showToc(true));
 $("#btn-shelf").addEventListener("click", showShelf);
 
 $("#btn-font-up").addEventListener("click", () => setFont(state.fontSize + 1));
@@ -380,9 +418,9 @@ novelStage.addEventListener("wheel", (e) => {
 
 novelStage.addEventListener("scroll", () => {
   if (state.novelMode !== "paged" || !state.book) return;
-  const pageWidth = Math.max(1, novelStage.clientWidth);
-  state.page = Math.round(novelStage.scrollLeft / pageWidth);
-  state.pageCount = Math.max(1, Math.ceil(novelStage.scrollWidth / pageWidth));
+  const m = pageMetrics();
+  state.page = Math.min(m.pages - 1, Math.round(novelStage.scrollLeft / m.pageWidth));
+  state.pageCount = m.pages;
   updateFooter();
 }, { passive: true });
 

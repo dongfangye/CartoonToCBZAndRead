@@ -883,3 +883,15 @@ body.reader-tinted .novel-article { color: var(--reader-fg, #d6dce7); }
 body.reader-tinted .novel-article h1,
 body.reader-tinted .novel-article h2,
 body.reader-tinted .novel-article h3 { color: var(--reader-fg, #f0f4fb); }
+
+/* 浅色/护眼背景时，书架/书库的文字跟着主题走 */
+body.reader-tinted .shelf-title,
+body.reader-tinted .lib-title { color: var(--reader-fg, #dfe5f0); }
+
+body.reader-tinted .shelf-count,
+body.reader-tinted .lib-path,
+body.reader-tinted .shelf-meta { color: var(--reader-fg, #8b94a7); opacity: .7; }
+
+body.reader-tinted .shelf-name { color: var(--reader-fg, #dfe5f0); }
+
+body.reader-tinted .reader-empty { color: var(--reader-fg, #8b94a7); }

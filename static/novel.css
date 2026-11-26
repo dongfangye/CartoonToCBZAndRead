@@ -183,3 +183,18 @@ body.pure .novel-stage { padding-bottom: 0; }
   height: 100%;
   font-size: inherit;
 }
+
+/* 浅色/护眼背景时，书库文字跟着主题走，避免和背景糊在一起 */
+body.reader-tinted .novel-shelf-head,
+body.reader-tinted .novel-card-title { color: var(--reader-fg, #dfe5f0); }
+
+body.reader-tinted .novel-card-meta { color: var(--reader-fg, #8b94a7); opacity: .7; }
+
+body.reader-tinted .novel-empty-grid { color: var(--reader-fg, #6c7689); }
+
+/* 双页模式补的空栏：只为了让最后一页右边留白 */
+.novel-pad-column {
+  break-before: column;
+  height: 100%;
+  width: 1px;
+}
