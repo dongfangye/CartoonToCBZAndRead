@@ -24,6 +24,8 @@ app.py — ComicPack 本地 Web 服务
   POST /api/reader/open        打开漫画包或文件夹，返回阅读会话
   GET  /api/reader/page/<sid>/<n>  取第 n 页图片（0 基）
   POST /api/reader/close/<sid> 关闭阅读会话
+  POST /api/library/scan       封面墙扫描（含属性）
+  POST /api/library/tags/set   设置某张卡片的属性
   POST /api/rename/scan        预览视频改名（只算不改）
   POST /api/rename/apply       执行改名，绝不覆盖
   POST /api/organize/scan      扫描视频整理：递归找视频 + 同名字幕
@@ -570,6 +572,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": reader.close(sid)})
             if path == "/api/library/scan":
                 return self._json(reader.scan_library(data.get("path") or ""))
+            if path == "/api/library/tags/set":
+                return self._json(reader.set_tags(
+                    data.get("path") or "", data.get("rel") or "",
+                    data.get("tags") or []))
             if path == "/api/rename/scan":
                 return self._json(namer.scan(data.get("path") or ""))
             if path == "/api/rename/apply":

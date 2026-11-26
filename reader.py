@@ -10,6 +10,7 @@ reader.py — CBZ / ZIP 漫画包读取核心
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -297,6 +298,17 @@ def scan_library(root: str, max_depth: int = 8, max_books: int = 5000) -> dict:
         packer.natural_key(it["dir"]),
         packer.natural_key(it["name"])))
 
+    # 属性（标签）：键是卡片的相对路径 rel
+    tag_map = load_tags(base)
+    counts = {}
+    for item in shelf:
+        item["tags"] = tag_map.get(item["rel"], [])
+        for tag in item["tags"]:
+            counts[tag] = counts.get(tag, 0) + 1
+    tag_folders = [{"name": t, "count": c}
+                   for t, c in sorted(counts.items(),
+                                      key=lambda kv: packer.natural_key(kv[0]))]
+
     return {
         "ok": True,
         "kind": "shelf",
@@ -306,10 +318,101 @@ def scan_library(root: str, max_depth: int = 8, max_books: int = 5000) -> dict:
         "count": len(shelf),
         "chapters": sum(it["count"] for it in shelf),
         "folders": folders,
+        "tag_folders": tag_folders,
+        "tag_names": [f["name"] for f in tag_folders],
     }
 
 
 ARCHIVE_EXTS = {".cbz", ".zip"}
+
+# 漫画属性（标签）保存在书架根目录的 JSON 里，键是卡片的相对路径
+TAGS_FILE = ".comicpack-tags.json"
+TAG_LIMIT = 8
+TAG_LEN = 24
+
+
+def _tags_file(root: str) -> str:
+    return os.path.join(root, TAGS_FILE)
+
+
+def load_tags(root: str) -> dict:
+    try:
+        with open(_tags_file(root), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    raw = data.get("tags") if isinstance(data, dict) else None
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for key, value in raw.items():
+        if not isinstance(key, str) or not isinstance(value, list):
+            continue
+        clean = []
+        for item in value:
+            text = str(item).strip()[:TAG_LEN]
+            if text and text not in clean:
+                clean.append(text)
+        if clean:
+            out[key] = clean[:TAG_LIMIT]
+    return out
+
+
+def _save_tags(root: str, mapping: dict):
+    path = _tags_file(root)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"version": 1, "tags": mapping}, fh,
+                  ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def _clean_rel(rel: str) -> str:
+    rel = (rel or "").strip().replace("/", os.sep)
+    if not rel or os.path.isabs(rel):
+        return ""
+    parts = [p for p in rel.split(os.sep) if p not in ("", ".")]
+    if not parts or ".." in parts:
+        return ""
+    return os.sep.join(parts)
+
+
+def set_tags(root: str, rel: str, tags: list) -> dict:
+    """给某张卡片设置属性，返回该属性集合与全库属性统计。"""
+    path = packer.normalize_path(root)
+    if not path or not os.path.isdir(path):
+        return {"ok": False, "error": "书架文件夹不存在"}
+    key = _clean_rel(rel)
+    if not key:
+        return {"ok": False, "error": "卡片路径无效"}
+    if not isinstance(tags, list):
+        return {"ok": False, "error": "tags 参数不对"}
+
+    clean = []
+    for item in tags:
+        text = str(item).strip()[:TAG_LEN]
+        if text and text not in clean:
+            clean.append(text)
+    clean = clean[:TAG_LIMIT]
+
+    mapping = load_tags(path)
+    if clean:
+        mapping[key] = clean
+    else:
+        mapping.pop(key, None)
+    try:
+        _save_tags(path, mapping)
+    except OSError as exc:
+        return {"ok": False, "error": f"保存属性失败：{exc}"}
+
+    counts = {}
+    for values in mapping.values():
+        for tag in values:
+            counts[tag] = counts.get(tag, 0) + 1
+    folders = [{"name": t, "count": c}
+               for t, c in sorted(counts.items(), key=lambda kv: packer.natural_key(kv[0]))]
+    return {"ok": True, "tags": clean, "tag_names": [f["name"] for f in folders],
+            "tag_folders": folders}
 
 
 def _archive_pages(zf: zipfile.ZipFile) -> list:

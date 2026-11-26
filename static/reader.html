@@ -110,6 +110,7 @@
         <span id="shelf-count" class="shelf-count"></span>
       </div>
     </div>
+    <div id="shelf-tag-bar" class="shelf-tag-bar hidden"></div>
     <div id="shelf-grid" class="shelf-grid"></div>
     <div class="shelf-pager">
       <button id="btn-page-prev" class="btn btn-sm">‹ 上一页</button>
@@ -164,6 +165,30 @@
 </div>
 
 <button id="btn-exit-pure" class="exit-pure hidden" title="退出纯净模式（Esc）">退出纯净</button>
+
+<div id="tag-modal" class="tag-modal hidden" role="dialog" aria-modal="true" aria-label="编辑属性">
+  <div class="tag-box">
+    <div class="tag-head">
+      <span id="tag-modal-title">编辑属性</span>
+      <button id="tag-close" class="chapter-x" title="关闭（Esc）">×</button>
+    </div>
+    <div class="tag-body">
+      <div class="tag-sub">已有属性（可多选）</div>
+      <div id="tag-list" class="tag-list"></div>
+      <div class="tag-sub">新建属性</div>
+      <div class="tag-new-row">
+        <input id="tag-new" type="text" spellcheck="false"
+               placeholder="例如：连载 / 已完结 / 珍藏">
+        <button id="tag-add" class="btn btn-sm">添加</button>
+      </div>
+      <p class="tip">属性会以 <b>【属性】</b> 的形式跟在书名后面，并作为封面墙上的属性文件夹。</p>
+    </div>
+    <div class="tag-foot">
+      <button id="tag-cancel" class="btn btn-sm">取消</button>
+      <button id="tag-save" class="btn btn-sm btn-primary">保存</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" class="toast"></div>
 <script src="/static/settings.js"></script>

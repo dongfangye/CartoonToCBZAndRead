@@ -356,6 +356,37 @@ class LibraryTest(unittest.TestCase):
             self.assertEqual([i["rel"] for i in res["items"]].__len__(), 2)
             self.assertEqual(reader.scan_library(root_book)["kind"], "book")
 
+    def test_tags_roundtrip(self):
+        with workdir() as tmp:
+            self._make_cbz(tmp, "第01话.cbz")
+            self._make_cbz(tmp, "第02话.cbz")
+
+            res = reader.set_tags(tmp, "第01话.cbz", ["连载", "珍藏"])
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(sorted(res["tag_names"]), sorted(["连载", "珍藏"]))
+
+            scan = reader.scan_library(tmp)
+            by_name = {it["name"]: it for it in scan["items"]}
+            self.assertEqual(by_name["第01话.cbz"]["tags"], ["连载", "珍藏"])
+            self.assertEqual(by_name["第02话.cbz"]["tags"], [])
+            folders = {f["name"]: f["count"] for f in scan["tag_folders"]}
+            self.assertEqual(folders, {"连载": 1, "珍藏": 1})
+            self.assertTrue(os.path.isfile(os.path.join(tmp, reader.TAGS_FILE)))
+
+            # 清空属性
+            res = reader.set_tags(tmp, "第01话.cbz", [])
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["tags"], [])
+            scan = reader.scan_library(tmp)
+            by_name = {it["name"]: it for it in scan["items"]}
+            self.assertEqual(by_name["第01话.cbz"]["tags"], [])
+
+    def test_tag_validation(self):
+        with workdir() as tmp:
+            self.assertFalse(reader.set_tags(tmp, "../etc", ["x"])["ok"])
+            self.assertFalse(reader.set_tags(tmp, "", ["x"])["ok"])
+            self.assertFalse(reader.set_tags(os.path.join(tmp, "nope"), "a", ["x"])["ok"])
+
     def test_cover_bytes(self):
         with workdir() as tmp:
             book = self._make_cbz(tmp, "第01话.cbz")
@@ -813,6 +844,28 @@ class HttpTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(target, "测试剧 S01E01.mp4")))
         self.assertFalse(os.path.exists(os.path.join(target, "测试剧 S01E02.mp4")))
         self.assertTrue(os.path.isfile(os.path.join(root, "剧名 - 02.mp4")))
+
+    def test_library_tags_api(self):
+        lib = os.path.join(self.tmp, "标签书架")
+        os.makedirs(lib)
+        src = os.path.join(self.tmp, "标签src")
+        os.makedirs(src)
+        with open(os.path.join(src, "1.jpg"), "wb") as fh:
+            fh.write(JPG)
+        out = packer.pack(src, ["cbz"])["produced"][0]["path"]
+        os.replace(out, os.path.join(lib, "书.cbz"))
+        shutil.rmtree(src)
+
+        res = self.post("/api/library/tags/set",
+                        {"path": lib, "rel": "书.cbz", "tags": ["A", "B"]})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["tag_names"], ["A", "B"])
+
+        scan = self.post("/api/library/scan", {"path": lib})
+        self.assertTrue(scan["ok"], scan)
+        self.assertEqual(scan["items"][0]["tags"], ["A", "B"])
+        self.assertEqual(scan["tag_folders"],
+                         [{"name": "A", "count": 1}, {"name": "B", "count": 1}])
 
     def test_organize_page_and_api(self):
         status, _ctype, body = self.get("/organize")

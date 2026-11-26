@@ -23,8 +23,9 @@ const state = {
   chapters: [],
   chapterIndex: -1,
   sidebarOpen: true,
-  shelf: null,          // {path, name, items, count, folders}
+  shelf: null,          // {path, name, items, count, folders, tag_names, tag_folders}
   shelfPage: 1,
+  tagFilter: "",
   view: "empty",        // empty | shelf | reading
   wheelAt: 0,
   lastScroll: 0,
@@ -250,8 +251,16 @@ function shelfPageFor(path) {
 }
 
 function shelfPageCount() {
-  const n = state.shelf ? state.shelf.items.length : 0;
+  const n = shelfVisibleItems().length;
   return Math.max(1, Math.ceil(n / SHELF_PER_PAGE));
+}
+
+/* 按属相筛选后的卡片列表 */
+function shelfVisibleItems() {
+  const shelf = state.shelf;
+  if (!shelf) return [];
+  if (!state.tagFilter) return shelf.items;
+  return shelf.items.filter((it) => (it.tags || []).includes(state.tagFilter));
 }
 
 async function loadShelf(path) {
@@ -271,7 +280,10 @@ async function loadShelf(path) {
       count: r.count || 0,
       chapters: r.chapters || 0,
       folders: r.folders || 0,
+      tag_names: r.tag_names || [],
+      tag_folders: r.tag_folders || [],
     };
+    state.tagFilter = "";
     state.shelfPage = shelfPageFor(r.path);
     openShelfView();
   } catch (e) {
@@ -313,10 +325,11 @@ function renderShelf() {
   const shelf = state.shelf;
   if (!shelf) return;
 
+  const items = shelfVisibleItems();
   const pages = shelfPageCount();
   state.shelfPage = Math.min(Math.max(1, state.shelfPage), pages);
   const start = (state.shelfPage - 1) * SHELF_PER_PAGE;
-  const slice = shelf.items.slice(start, start + SHELF_PER_PAGE);
+  const slice = items.slice(start, start + SHELF_PER_PAGE);
 
   $("#shelf-title").textContent = shelf.name || shelf.path;
   $("#shelf-title").title = shelf.path;
@@ -325,21 +338,35 @@ function renderShelf() {
   $("#doc-name").textContent = "书架 · " + (shelf.name || "");
   $("#doc-name").title = shelf.path;
   setDocBadge(shelf.chapters ? `共 ${shelf.chapters} 话` : "", true);
-  $("#page-meta").textContent = shelf.count
-    ? `${shelf.count} 本 · 共 ${pages} 页`
-    : "这个文件夹（含子文件夹）里没有 cbz / zip";
+  $("#page-meta").textContent = state.tagFilter
+    ? `属性「${state.tagFilter}」· ${items.length} 本`
+    : (shelf.count ? `${shelf.count} 本 · 共 ${pages} 页`
+                   : "这个文件夹（含子文件夹）里没有 cbz / zip");
   $("#page-total").textContent = "0";
   $("#page-input").value = "";
 
+  renderTagBar();
+
   const grid = $("#shelf-grid");
   grid.innerHTML = "";
-  if (!shelf.items.length) {
+  if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "shelf-empty";
-    empty.textContent = "这里没有 cbz / zip。可以换个文件夹，或先把图片打包成 cbz。";
+    empty.textContent = state.tagFilter
+      ? `没有带「${state.tagFilter}」属性的漫画。`
+      : "这里没有 cbz / zip。可以换个文件夹，或先把图片打包成 cbz。";
     grid.appendChild(empty);
   } else {
     const frag = document.createDocumentFragment();
+    if (state.shelfPage === 1) {
+      if (state.tagFilter) {
+        frag.appendChild(folderCard("‹ 全部漫画", shelf.count, clearTagFilter));
+      } else {
+        (shelf.tag_folders || []).forEach((f) => {
+          frag.appendChild(folderCard(f.name, f.count, () => setTagFilter(f.name)));
+        });
+      }
+    }
     slice.forEach((item) => frag.appendChild(bookCard(item)));
     grid.appendChild(frag);
   }
@@ -353,11 +380,76 @@ function renderShelf() {
   $("#stage").scrollTop = 0;
 }
 
+/* ---------------- 属性（标签） ---------------- */
+function renderTagBar() {
+  const bar = $("#shelf-tag-bar");
+  const tags = (state.shelf && state.shelf.tag_folders) || [];
+  bar.innerHTML = "";
+  if (!tags.length) { bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = "shelf-tag-chip" + (state.tagFilter ? "" : " active");
+  all.textContent = "全部";
+  all.addEventListener("click", clearTagFilter);
+  bar.appendChild(all);
+
+  tags.forEach((f) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "shelf-tag-chip" + (state.tagFilter === f.name ? " active" : "");
+    chip.textContent = f.name;
+    const n = document.createElement("span");
+    n.className = "n";
+    n.textContent = String(f.count);
+    chip.appendChild(n);
+    chip.addEventListener("click", () => setTagFilter(f.name));
+    bar.appendChild(chip);
+  });
+}
+
+function setTagFilter(name) {
+  state.tagFilter = name;
+  state.shelfPage = 1;
+  renderShelf();
+}
+
+function clearTagFilter() {
+  state.tagFilter = "";
+  state.shelfPage = 1;
+  renderShelf();
+}
+
+function folderCard(name, count, onClick) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "shelf-card shelf-folder-card";
+
+  const box = document.createElement("div");
+  box.className = "shelf-cover shelf-folder-cover";
+  box.textContent = "📁";
+
+  const label = document.createElement("div");
+  label.className = "shelf-name";
+  label.textContent = name;
+
+  const meta = document.createElement("div");
+  meta.className = "shelf-meta";
+  meta.textContent = `${count} 本`;
+
+  card.append(box, label, meta);
+  card.addEventListener("click", onClick);
+  return card;
+}
+
 function bookCard(item) {
   const card = document.createElement("button");
   card.type = "button";
   card.className = "shelf-card";
-  card.title = item.rel || item.name;
+  const tags = item.tags || [];
+  card.title = (item.rel || item.name)
+    + (tags.length ? "　" + tags.map((t) => `【${t}】`).join("") : "");
 
   const coverBox = document.createElement("div");
   coverBox.className = "shelf-cover";
@@ -372,6 +464,16 @@ function bookCard(item) {
     ? "/api/library/cover?path=" + encodeURIComponent(coverPath)
     : DEFAULT_COVER;
   coverBox.appendChild(img);
+
+  const edit = document.createElement("span");
+  edit.className = "shelf-tag-btn";
+  edit.textContent = "🏷";
+  edit.title = "编辑属性（左键）";
+  edit.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openTagEditor(item);
+  });
+  coverBox.appendChild(edit);
 
   const name = document.createElement("div");
   name.className = "shelf-name";
@@ -393,9 +495,96 @@ function bookCard(item) {
     coverBox.appendChild(badge);
   }
 
-  card.append(coverBox, name, meta);
+  card.append(coverBox, name);
+  if (tags.length) {
+    const tagLine = document.createElement("div");
+    tagLine.className = "shelf-tag-line";
+    tags.forEach((t) => {
+      const chip = document.createElement("span");
+      chip.className = "shelf-tag";
+      chip.textContent = `【${t}】`;
+      tagLine.appendChild(chip);
+    });
+    card.appendChild(tagLine);
+  }
+  card.appendChild(meta);
+
   card.addEventListener("click", () => openBook(item));
+  card.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    openTagEditor(item);
+  });
   return card;
+}
+
+/* ---------------- 属性编辑弹窗 ---------------- */
+let editingItem = null;
+
+function openTagEditor(item) {
+  editingItem = item;
+  $("#tag-modal-title").textContent = `编辑属性 · ${item.name}`;
+  const list = $("#tag-list");
+  list.innerHTML = "";
+  const names = (state.shelf && state.shelf.tag_names) || [];
+  const current = new Set(item.tags || []);
+  names.forEach((name) => addTagOption(name, current.has(name)));
+  $("#tag-new").value = "";
+  $("#tag-modal").classList.remove("hidden");
+  setTimeout(() => $("#tag-new").focus(), 30);
+}
+
+function addTagOption(name, checked) {
+  const list = $("#tag-list");
+  const exists = [...list.querySelectorAll("input")].some((i) => i.value === name);
+  if (exists) return;
+  const label = document.createElement("label");
+  label.className = "tag-item";
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.value = name;
+  cb.checked = !!checked;
+  const span = document.createElement("span");
+  span.textContent = name;
+  label.append(cb, span);
+  list.appendChild(label);
+}
+
+function addNewTag() {
+  const input = $("#tag-new");
+  const name = input.value.trim();
+  if (!name) return;
+  addTagOption(name, true);
+  input.value = "";
+  input.focus();
+}
+
+async function saveTags() {
+  if (!editingItem || !state.shelf) return;
+  const tags = [...document.querySelectorAll("#tag-list input:checked")]
+    .map((i) => i.value);
+  try {
+    const r = await post("/api/library/tags/set", {
+      path: state.shelf.path,
+      rel: editingItem.rel,
+      tags,
+    });
+    if (!r.ok) throw new Error(r.error || "保存失败");
+    editingItem.tags = r.tags;
+    state.shelf.tag_names = r.tag_names;
+    state.shelf.tag_folders = r.tag_folders;
+    if (state.tagFilter && !r.tag_names.includes(state.tagFilter)) {
+      state.tagFilter = "";
+    }
+    closeTagEditor();
+    renderShelf();
+    toast(tags.length ? `已保存属性：${tags.map((t) => `【${t}】`).join("")}` : "已清除属性");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function closeTagEditor() {
+  $("#tag-modal").classList.add("hidden");
 }
 
 async function openBook(item) {
@@ -894,6 +1083,18 @@ $("#btn-exit-pure").addEventListener("click", () => setPure(false));
 $("#btn-next-chapter").addEventListener("click", nextChapter);
 $("#btn-prev-chapter").addEventListener("click", prevChapter);
 
+/* 属性编辑弹窗 */
+$("#tag-close").addEventListener("click", closeTagEditor);
+$("#tag-cancel").addEventListener("click", closeTagEditor);
+$("#tag-save").addEventListener("click", saveTags);
+$("#tag-add").addEventListener("click", addNewTag);
+$("#tag-new").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); addNewTag(); }
+});
+$("#tag-modal").addEventListener("click", (e) => {
+  if (e.target === $("#tag-modal")) closeTagEditor();
+});
+
 $("#btn-zoom-in").addEventListener("click", () => zoomBy(ZOOM_STEP));
 $("#btn-zoom-out").addEventListener("click", () => zoomBy(1 / ZOOM_STEP));
 $("#btn-fit-page").addEventListener("click", () => setFit("page"));
@@ -951,12 +1152,14 @@ $("#stage").addEventListener("scroll", onScroll, { passive: true });
 
 window.addEventListener("keydown", (e) => {
   const pickerOpen = !$("#picker").classList.contains("hidden");
+  const tagOpen = !$("#tag-modal").classList.contains("hidden");
   if (e.key === "Escape") {
+    if (tagOpen) { closeTagEditor(); return; }
     if (document.body.classList.contains("pure")) { setPure(false); return; }
     if (pickerOpen) closePicker();
     return;
   }
-  if (pickerOpen) return;                 // 弹窗打开时不响应翻页等快捷键
+  if (pickerOpen || tagOpen) return;      // 弹窗打开时不响应翻页等快捷键
   if (e.target && e.target.matches("input, textarea, select")) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key;
@@ -1063,7 +1266,10 @@ async function bootPath(path) {
       count: r.count || 0,
       chapters: r.chapters || 0,
       folders: r.folders || 0,
+      tag_names: r.tag_names || [],
+      tag_folders: r.tag_folders || [],
     };
+    state.tagFilter = "";
     state.shelfPage = shelfPageFor(r.path);
     openShelfView();
   } catch (e) {
