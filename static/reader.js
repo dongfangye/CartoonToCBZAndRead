@@ -1167,20 +1167,50 @@ $("#slider").addEventListener("change", () => {
 });
 
 $("#stage").addEventListener("wheel", (e) => {
-  if (!state.pages.length || state.mode === "scroll") return;
+  if (!state.pages.length) return;
   if (e.ctrlKey) {
     e.preventDefault();
     zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1);
     return;
   }
+
+  // 竖屏滚动：滚到底后继续往下滚 → 自动进入下一话
+  if (state.mode === "scroll") {
+    const stage = $("#stage");
+    const atBottom = stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 2;
+    if (e.deltaY > 0 && atBottom) {
+      e.preventDefault();
+      wheelNextChapter();
+    }
+    return;
+  }
+
   if (state.zoom > 1.02) return;            // 放大后滚轮用于平移
   const now = Date.now();
   if (now - state.wheelAt < 200) return;
   state.wheelAt = now;
   e.preventDefault();
-  if (e.deltaY > 0) next();
-  else prev();
+  if (e.deltaY > 0) {
+    if ($("#btn-next").disabled) wheelNextChapter();   // 最后一页还往下滚
+    else next();
+  } else {
+    prev();
+  }
 }, { passive: false });
+
+/* 滚轮到头后自动切下一话（带冷却，避免一次滚动触发好几次） */
+let chapterWheelAt = 0;
+function wheelNextChapter() {
+  const now = Date.now();
+  if (now - chapterWheelAt < 1200) return;
+  chapterWheelAt = now;
+  const nxt = state.chapters[state.chapterIndex + 1];
+  if (!nxt) {
+    if (state.chapters.length > 1) toast("已经是最后一话了");
+    return;
+  }
+  nextChapter();
+}
 
 $("#stage").addEventListener("scroll", onScroll, { passive: true });
 
