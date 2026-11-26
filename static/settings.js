@@ -4,7 +4,10 @@
 
 (function () {
   const KEY = "comicpack.settings";
-  const DEFAULTS = { bg: "default", gap: 6, novel: "scroll", skip: 0 };
+  const DEFAULTS = {
+    bg: "default", gap: 6, novel: "scroll", skip: 0,
+    cover: 240, novelCover: 150, hideTitles: false,
+  };
   const BGS = [
     { id: "default", name: "默认", color: "" },
     { id: "black", name: "纯黑", color: "#000000", fg: "#d6dce7" },
@@ -36,6 +39,9 @@
     document.documentElement.style.setProperty("--reader-bg", bg.color || "#080a0e");
     document.documentElement.style.setProperty("--reader-fg", bg.fg || "#d6dce7");
     document.documentElement.style.setProperty("--reader-gap", state.gap + "px");
+    document.documentElement.style.setProperty("--shelf-cover-min", state.cover + "px");
+    document.documentElement.style.setProperty("--novel-cover-min", state.novelCover + "px");
+    document.body.classList.toggle("hide-cover-titles", !!state.hideTitles);
     window.dispatchEvent(new CustomEvent("comicpack:settings", {
       detail: Object.assign({}, state),
     }));
@@ -59,6 +65,16 @@
     const skip = modal.querySelector("#settings-skip");
     skip.value = String(state.skip);
     modal.querySelector("#settings-skip-label").textContent = state.skip + " 张";
+    const cover = modal.querySelector("#settings-cover");
+    cover.value = String(state.cover);
+    modal.querySelector("#settings-cover-label").textContent = state.cover + " px";
+    const ncover = modal.querySelector("#settings-novel-cover");
+    ncover.value = String(state.novelCover);
+    modal.querySelector("#settings-novel-cover-label").textContent = state.novelCover + " px";
+    modal.querySelectorAll("[data-titles]").forEach((b) => {
+      b.classList.toggle("active",
+        (b.dataset.titles === "hide") === !!state.hideTitles);
+    });
     modal.querySelectorAll("[data-novel]").forEach((b) => {
       b.classList.toggle("active", b.dataset.novel === state.novel);
     });
@@ -82,6 +98,23 @@
           <label>双页间隔</label>
           <input id="settings-gap" type="range" min="0" max="64" step="1">
           <span id="settings-gap-label" class="settings-gap-label">6 px</span>
+        </div>
+        <div class="settings-row" id="settings-cover-row">
+          <label>漫画封面</label>
+          <input id="settings-cover" type="range" min="120" max="320" step="10">
+          <span id="settings-cover-label" class="settings-gap-label">240 px</span>
+        </div>
+        <div class="settings-row" id="settings-novel-cover-row">
+          <label>小说封面</label>
+          <input id="settings-novel-cover" type="range" min="90" max="260" step="10">
+          <span id="settings-novel-cover-label" class="settings-gap-label">150 px</span>
+        </div>
+        <div class="settings-row" id="settings-title-row">
+          <label>封面标题</label>
+          <div class="settings-seg">
+            <button data-titles="show">显示</button>
+            <button data-titles="hide">隐藏</button>
+          </div>
         </div>
         <div class="settings-row" id="settings-skip-row">
           <label>跳过前几张</label>
@@ -117,6 +150,15 @@
     modal.querySelector("#settings-skip").addEventListener("input", (e) => {
       set({ skip: Number(e.target.value) });
     });
+    modal.querySelector("#settings-cover").addEventListener("input", (e) => {
+      set({ cover: Number(e.target.value) });
+    });
+    modal.querySelector("#settings-novel-cover").addEventListener("input", (e) => {
+      set({ novelCover: Number(e.target.value) });
+    });
+    modal.querySelectorAll("[data-titles]").forEach((btn) => {
+      btn.addEventListener("click", () => set({ hideTitles: btn.dataset.titles === "hide" }));
+    });
     modal.querySelectorAll("[data-novel]").forEach((btn) => {
       btn.addEventListener("click", () => set({ novel: btn.dataset.novel }));
     });
@@ -130,9 +172,14 @@
     if (!document.querySelector(".novel-stage")) {
       modal.querySelector("#settings-novel-row").style.display = "none";
     }
-    // 小说页没有漫画的「跳过前几张」
+    // 小说页没有漫画的「跳过前几张 / 漫画封面」
     if (!document.querySelector(".stage")) {
       modal.querySelector("#settings-skip-row").style.display = "none";
+      modal.querySelector("#settings-cover-row").style.display = "none";
+    }
+    // 阅读页没有小说封面设置
+    if (!document.querySelector(".novel-stage")) {
+      modal.querySelector("#settings-novel-cover-row").style.display = "none";
     }
   }
 

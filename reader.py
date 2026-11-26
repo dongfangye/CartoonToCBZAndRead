@@ -293,18 +293,20 @@ def scan_library(root: str, max_depth: int = 8, max_books: int = 5000) -> dict:
             "chapters": [{"name": b["name"], "path": b["path"]} for b in group_books],
         })
 
-    shelf.sort(key=lambda it: (
-        0 if not it["dir"] else it["dir"].count(os.sep) + 1,
-        packer.natural_key(it["dir"]),
-        packer.natural_key(it["name"])))
-
-    # 属性（标签）：键是卡片的相对路径 rel
+    # 属性（标签）：键是卡片的相对路径 rel；有属性的排到最后
     tag_map = load_tags(base)
     counts = {}
     for item in shelf:
         item["tags"] = tag_map.get(item["rel"], [])
         for tag in item["tags"]:
             counts[tag] = counts.get(tag, 0) + 1
+
+    shelf.sort(key=lambda it: (
+        1 if it.get("tags") else 0,                    # 没属性在前，有属性在后
+        0 if not it["dir"] else it["dir"].count(os.sep) + 1,
+        packer.natural_key(it["dir"]),
+        packer.natural_key(it["name"])))
+
     tag_folders = [{"name": t, "count": c}
                    for t, c in sorted(counts.items(),
                                       key=lambda kv: packer.natural_key(kv[0]))]

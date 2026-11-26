@@ -570,7 +570,7 @@ body.pure .reader-foot { display: none; }
   min-height: 0;
   overflow: auto;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--shelf-cover-min, 240px), 1fr));
   gap: 16px 14px;
   padding: 4px 4px 18px;
   align-content: start;

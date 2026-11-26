@@ -895,3 +895,7 @@ body.reader-tinted .shelf-meta { color: var(--reader-fg, #8b94a7); opacity: .7; 
 body.reader-tinted .shelf-name { color: var(--reader-fg, #dfe5f0); }
 
 body.reader-tinted .reader-empty { color: var(--reader-fg, #8b94a7); }
+
+/* 封面下方标题：设置里可以统一隐藏 */
+body.hide-cover-titles .shelf-name,
+body.hide-cover-titles .novel-card-title { display: none; }

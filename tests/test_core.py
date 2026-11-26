@@ -356,6 +356,17 @@ class LibraryTest(unittest.TestCase):
             self.assertEqual([i["rel"] for i in res["items"]].__len__(), 2)
             self.assertEqual(reader.scan_library(root_book)["kind"], "book")
 
+    def test_tagged_books_sort_last(self):
+        with workdir() as tmp:
+            self._make_cbz(tmp, "A.cbz")
+            self._make_cbz(tmp, "B.cbz")
+            self._make_cbz(tmp, "C.cbz")
+            reader.set_tags(tmp, "B.cbz", ["连载"])
+
+            res = reader.scan_library(tmp)
+            names = [i["name"] for i in res["items"]]
+            self.assertEqual(names, ["A.cbz", "C.cbz", "B.cbz"])
+
     def test_tags_roundtrip(self):
         with workdir() as tmp:
             self._make_cbz(tmp, "第01话.cbz")
