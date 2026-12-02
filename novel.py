@@ -21,6 +21,7 @@ import zipfile
 from html.parser import HTMLParser
 
 import packer
+import tagstore
 
 BOOK_EXTS = {".epub", ".mobi"}
 
@@ -40,6 +41,18 @@ _CJK = re.compile(r"[\u4e00-\u9fff]")
 
 def is_book(name: str) -> bool:
     return os.path.splitext(name)[1].lower() in BOOK_EXTS
+
+
+# 小说属性（标签）保存在书库根目录的 JSON 里，键是书的相对路径
+NOVEL_TAGS_FILE = ".comicpack-novel-tags.json"
+
+
+def load_tags(root: str) -> dict:
+    return tagstore.load(root, NOVEL_TAGS_FILE)
+
+
+def set_tags(root: str, rel: str, tags: list) -> dict:
+    return tagstore.set_tags(root, NOVEL_TAGS_FILE, rel, tags)
 
 
 def scan(root: str) -> dict:
@@ -78,12 +91,18 @@ def scan(root: str) -> dict:
         return {"ok": False, "error": f"无法读取文件夹：{exc}"}
 
     total = sum(i["size"] for i in items)
+    tag_map = load_tags(base)
+    for item in items:
+        item["tags"] = tag_map.get(item["rel"], [])
+    tag_folders = tagstore.summarize(tag_map)
     return {
         "ok": True,
         "root": base,
         "items": items,
         "totals": {"books": len(items), "bytes": total,
                    "size_text": packer.human_size(total)},
+        "tag_folders": tag_folders,
+        "tag_names": [f["name"] for f in tag_folders],
     }
 
 

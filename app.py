@@ -39,6 +39,7 @@ app.py — ComicPack 本地 Web 服务
   GET  /api/video/probe        探测编码/容器，判断浏览器能不能播
   POST /api/video/open         用系统默认播放器打开（MKV/HEVC 兜底）
   POST /api/novel/scan         列出文件夹里的 EPUB / MOBI
+  POST /api/novel/tags/set     设置某本小说的属性
   POST /api/novel/open         解析 EPUB / MOBI，返回章节
   GET  /api/novel/image        取 EPUB 里的插图
   POST /api/shutdown           关闭服务
@@ -595,6 +596,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(open_video(data.get("path") or ""))
             if path == "/api/novel/scan":
                 return self._json(novel.scan(data.get("path") or ""))
+            if path == "/api/novel/tags/set":
+                return self._json(novel.set_tags(
+                    data.get("path") or "", data.get("rel") or "",
+                    data.get("tags") or []))
             if path == "/api/novel/open":
                 return self._json(novel.open_book(data.get("path") or ""))
             if path == "/api/video/list":

@@ -18,6 +18,9 @@ const state = {
   novelMode: "scroll",
   page: 0,
   pageCount: 1,
+  tagFilter: "",
+  tagFolders: [],
+  tagNames: [],
 };
 
 if (window.ComicPackSettings) {
@@ -131,6 +134,9 @@ async function scan(path) {
     if (!r.ok) throw new Error(r.error || "扫描失败");
     state.root = r.root;
     state.books = r.items;
+    state.tagFolders = r.tag_folders || [];
+    state.tagNames = r.tag_names || [];
+    state.tagFilter = "";
     state.book = null;
     state.index = 0;
     localStorage.setItem(LS_ROOT, r.root);
@@ -180,15 +186,32 @@ function renderShelf() {
   if (!state.books.length) {
     shelf.classList.add("hidden");
     empty.classList.remove("hidden");
+    renderTagBar();
     return;
   }
   shelf.classList.remove("hidden");
   empty.classList.add("hidden");
+  renderTagBar();
 
-  state.books.forEach((book) => {
+  // 属性只用来筛选；属性文件夹放在顶部筛选条里，不往封面网格里塞卡片，
+  // 所以书库的列数、封面大小、卡片位置都不受影响。
+  const books = state.tagFilter
+    ? state.books.filter((b) => (b.tags || []).includes(state.tagFilter))
+    : state.books;
+
+  if (!books.length) {
+    const msg = document.createElement("div");
+    msg.className = "novel-tag-empty";
+    msg.textContent = `没有带「${state.tagFilter}」属性的小说。`;
+    grid.appendChild(msg);
+    return;
+  }
+
+  books.forEach((book) => {
     const card = document.createElement("div");
     card.className = "novel-card";
-    card.title = book.path;
+    card.title = book.path
+      + ((book.tags || []).length ? "　" + book.tags.map((t) => `【${t}】`).join("") : "");
 
     const wrap = document.createElement("div");
     wrap.className = "novel-cover-wrap";
@@ -207,6 +230,16 @@ function renderShelf() {
     badge.textContent = (book.ext || "").replace(".", "").toUpperCase();
     wrap.append(img, badge);
 
+    const edit = document.createElement("span");
+    edit.className = "shelf-tag-btn";
+    edit.textContent = "🏷";
+    edit.title = "编辑属性（左键）";
+    edit.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openTagEditor(book);
+    });
+    wrap.appendChild(edit);
+
     const title = document.createElement("div");
     title.className = "novel-card-title";
     title.textContent = book.name.replace(/\.(epub|mobi)$/i, "");
@@ -215,10 +248,133 @@ function renderShelf() {
     meta.className = "novel-card-meta";
     meta.textContent = book.size_text;
 
-    card.append(wrap, title, meta);
+    card.append(wrap, title);
+    const tags = book.tags || [];
+    if (tags.length) {
+      const line = document.createElement("div");
+      line.className = "shelf-tag-line";
+      tags.forEach((t) => {
+        const chip = document.createElement("span");
+        chip.className = "shelf-tag";
+        chip.textContent = `【${t}】`;
+        line.appendChild(chip);
+      });
+      card.appendChild(line);
+    }
+    card.appendChild(meta);
+
     card.addEventListener("click", () => openBook(book));
+    card.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      openTagEditor(book);
+    });
     grid.appendChild(card);
   });
+}
+
+/* ---------------- 属性筛选条 / 编辑弹窗 ---------------- */
+function renderTagBar() {
+  const bar = $("#novel-tag-bar");
+  bar.innerHTML = "";
+  const tags = state.tagFolders || [];
+  if (!tags.length) {
+    bar.classList.add("hidden");
+    return;
+  }
+  bar.classList.remove("hidden");
+
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = "shelf-tag-chip" + (state.tagFilter ? "" : " active");
+  all.textContent = "全部";
+  all.addEventListener("click", () => {
+    state.tagFilter = "";
+    renderShelf();
+  });
+  bar.appendChild(all);
+
+  tags.forEach((f) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "shelf-tag-chip" + (state.tagFilter === f.name ? " active" : "");
+    chip.textContent = "📁 " + f.name;
+    const n = document.createElement("span");
+    n.className = "n";
+    n.textContent = String(f.count);
+    chip.appendChild(n);
+    chip.addEventListener("click", () => {
+      state.tagFilter = f.name;
+      renderShelf();
+    });
+    bar.appendChild(chip);
+  });
+}
+
+let editingBook = null;
+
+function openTagEditor(book) {
+  editingBook = book;
+  $("#novel-tag-title").textContent = `编辑属性 · ${book.name}`;
+  const list = $("#novel-tag-list");
+  list.innerHTML = "";
+  const current = new Set(book.tags || []);
+  (state.tagNames || []).forEach((name) => addTagOption(name, current.has(name)));
+  $("#novel-tag-new").value = "";
+  $("#novel-tag-modal").classList.remove("hidden");
+  setTimeout(() => $("#novel-tag-new").focus(), 30);
+}
+
+function addTagOption(name, checked) {
+  const list = $("#novel-tag-list");
+  if ([...list.querySelectorAll("input")].some((i) => i.value === name)) return;
+  const label = document.createElement("label");
+  label.className = "tag-item";
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.value = name;
+  cb.checked = !!checked;
+  const span = document.createElement("span");
+  span.textContent = name;
+  label.append(cb, span);
+  list.appendChild(label);
+}
+
+function addNewTag() {
+  const input = $("#novel-tag-new");
+  const name = input.value.trim();
+  if (!name) return;
+  addTagOption(name, true);
+  input.value = "";
+  input.focus();
+}
+
+async function saveTags() {
+  if (!editingBook || !state.root) return;
+  const tags = [...document.querySelectorAll("#novel-tag-list input:checked")]
+    .map((i) => i.value);
+  try {
+    const r = await post("/api/novel/tags/set", {
+      path: state.root,
+      rel: editingBook.rel,
+      tags,
+    });
+    if (!r.ok) throw new Error(r.error || "保存失败");
+    editingBook.tags = r.tags;
+    state.tagFolders = r.tag_folders;
+    state.tagNames = r.tag_names;
+    if (state.tagFilter && !r.tag_names.includes(state.tagFilter)) {
+      state.tagFilter = "";
+    }
+    closeTagEditor();
+    renderShelf();
+    toast(tags.length ? `已保存属性：${tags.map((t) => `【${t}】`).join("")}` : "已清除属性");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function closeTagEditor() {
+  $("#novel-tag-modal").classList.add("hidden");
 }
 
 function hideDocError() {
@@ -455,6 +611,18 @@ $("#btn-font-down").addEventListener("click", () => setFont(state.fontSize - 1))
 $("#btn-pure").addEventListener("click", () => setPure(true));
 $("#btn-exit-pure").addEventListener("click", () => setPure(false));
 
+/* 属性编辑弹窗 */
+$("#novel-tag-close").addEventListener("click", closeTagEditor);
+$("#novel-tag-cancel").addEventListener("click", closeTagEditor);
+$("#novel-tag-save").addEventListener("click", saveTags);
+$("#novel-tag-add").addEventListener("click", addNewTag);
+$("#novel-tag-new").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); addNewTag(); }
+});
+$("#novel-tag-modal").addEventListener("click", (e) => {
+  if (e.target === $("#novel-tag-modal")) closeTagEditor();
+});
+
 /* 顶栏「更多」菜单 */
 $("#btn-more").addEventListener("click", (e) => {
   e.stopPropagation();
@@ -472,6 +640,7 @@ $("#more-menu").addEventListener("click", closePopovers);
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
   if (e.key === "Escape") {
+    if (!$("#novel-tag-modal").classList.contains("hidden")) { closeTagEditor(); return; }
     if (!$("#more-menu").classList.contains("hidden")) { closePopovers(); return; }
     setPure(false);
     return;

@@ -90,6 +90,7 @@
         <span id="shelf-title" class="lib-title">书库</span>
         <span id="shelf-count" class="shelf-count"></span>
       </div>
+      <div id="novel-tag-bar" class="shelf-tag-bar novel-tag-bar hidden"></div>
       <div id="novel-grid" class="novel-grid"></div>
     </div>
 
@@ -106,6 +107,30 @@
 </footer>
 
 <button id="btn-exit-pure" class="exit-pure hidden" title="退出纯净模式（Esc）">退出纯净</button>
+
+<div id="novel-tag-modal" class="tag-modal hidden" role="dialog" aria-modal="true" aria-label="编辑属性">
+  <div class="tag-box">
+    <div class="tag-head">
+      <span id="novel-tag-title">编辑属性</span>
+      <button id="novel-tag-close" class="chapter-x" title="关闭（Esc）">×</button>
+    </div>
+    <div class="tag-body">
+      <div class="tag-sub">已有属性（可多选）</div>
+      <div id="novel-tag-list" class="tag-list"></div>
+      <div class="tag-sub">新建属性</div>
+      <div class="tag-new-row">
+        <input id="novel-tag-new" type="text" spellcheck="false"
+               placeholder="例如：连载 / 已完结 / 珍藏">
+        <button id="novel-tag-add" class="btn btn-sm">添加</button>
+      </div>
+      <p class="tip">属性会以 <b>【属性】</b> 的形式跟在书名后面，并出现在书库顶部的属性筛选里。</p>
+    </div>
+    <div class="tag-foot">
+      <button id="novel-tag-cancel" class="btn btn-sm">取消</button>
+      <button id="novel-tag-save" class="btn btn-sm btn-primary">保存</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" class="toast"></div>
 <script src="/static/settings.js"></script>

@@ -120,6 +120,33 @@ class ScanTest(unittest.TestCase):
     def test_scan_missing(self):
         self.assertFalse(novel.scan(r"C:\does\not\exist")["ok"])
 
+    def test_tags_roundtrip(self):
+        with workdir() as tmp:
+            make_epub(tmp)
+            make_mobi(tmp)
+
+            res = novel.set_tags(tmp, "测试.epub", ["连载", "珍藏"])
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(sorted(res["tag_names"]), sorted(["连载", "珍藏"]))
+
+            scan = novel.scan(tmp)
+            by_name = {i["name"]: i for i in scan["items"]}
+            self.assertEqual(by_name["测试.epub"]["tags"], ["连载", "珍藏"])
+            self.assertEqual(by_name["测试.mobi"]["tags"], [])
+            self.assertTrue(os.path.isfile(os.path.join(tmp, novel.NOVEL_TAGS_FILE)))
+            # 小说书库保持原顺序，不因为有属性就挪位置
+            self.assertEqual([i["name"] for i in scan["items"]], ["测试.epub", "测试.mobi"])
+
+            res = novel.set_tags(tmp, "测试.epub", [])
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["tags"], [])
+            self.assertEqual(novel.scan(tmp)["items"][0]["tags"], [])
+
+    def test_tag_validation(self):
+        with workdir() as tmp:
+            self.assertFalse(novel.set_tags(tmp, "../etc", ["x"])["ok"])
+            self.assertFalse(novel.set_tags(tmp, "", ["x"])["ok"])
+
 
 class EpubTest(unittest.TestCase):
     def test_open_epub(self):

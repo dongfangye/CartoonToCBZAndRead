@@ -935,6 +935,14 @@ class HttpTest(unittest.TestCase):
         self.assertTrue(scan["ok"], scan)
         self.assertEqual(scan["totals"]["books"], 1)
 
+        tagged = self.post("/api/novel/tags/set",
+                           {"path": folder, "rel": "书.epub", "tags": ["连载"]})
+        self.assertTrue(tagged["ok"], tagged)
+        self.assertEqual(tagged["tag_names"], ["连载"])
+        scan = self.post("/api/novel/scan", {"path": folder})
+        self.assertEqual(scan["items"][0]["tags"], ["连载"])
+        self.assertEqual(scan["tag_folders"], [{"name": "连载", "count": 1}])
+
         opened = self.post("/api/novel/open", {"path": book})
         self.assertTrue(opened["ok"], opened)
         self.assertEqual(opened["chapters"][0]["title"], "第一章")

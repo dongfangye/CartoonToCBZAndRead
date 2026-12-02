@@ -198,3 +198,16 @@ body.reader-tinted .novel-empty-grid { color: var(--reader-fg, #6c7689); }
   height: 100%;
   width: 1px;
 }
+
+/* ---------------- 小说属性（标签） ---------------- */
+.novel-tag-bar { margin: 0 0 14px; }
+
+.novel-card:hover .shelf-tag-btn { opacity: 1; }
+
+.novel-card .shelf-tag-line { margin-top: -2px; }
+
+.novel-tag-empty {
+  color: #6c7689;
+  font-size: 13px;
+  padding: 18px 2px;
+}

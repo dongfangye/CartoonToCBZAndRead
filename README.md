@@ -207,6 +207,19 @@
 | 模式 | 竖屏滚动（默认）或双页：双页每屏两栏，滚轮 / 方向键翻页，到边界自动切章，末页单栏留白 |
 | 排版 | 内置舒适排版（可调字号），不套用 EPUB 自带 CSS；背景色跟随阅读设置 |
 
+### 小说属性（标签）
+
+小说书库和漫画封面墙一样可以加属性：
+
+![小说属性](docs/ui-novel-tags.png)
+
+- **左键点封面右上角 🏷**（或右键封面卡）打开属性编辑：勾选已有属性，或输入新属性
+- 保存后属性以 **【属性】** 的 chips 跟在书名下面
+- 书库顶部出现属性筛选条：`全部` + `📁 属性名（数量）`；点 `📁` 属性就只看这一类，点「全部」恢复
+- **不影响当前布局**：属性文件夹只放在顶部筛选条里，不会往封面网格里插卡片；
+  列数、封面大小、书的顺序都保持原样（小说不按属性重排）
+- 属性存在书库根目录的 `.comicpack-novel-tags.json`，按相对路径记录，和漫画的标签文件分开
+
 ## 视频改名
 
 手动改名：选一个文件夹，**只列这一层**的视频，双击文件名直接改，点「确认改名」才落盘。
@@ -325,6 +338,7 @@ namer.py        手动改名（列视频 / 改名 / 回滚）+ 剧集解析（�
 organizer.py    视频整理：扫描 / 计划 / 执行 / 回滚（同盘移动）
 emby.py         剧集整理：扫描 / 预览 / 建 剧名/Season 01/ 并移动改名
 novel.py        小说阅读：解析 EPUB / MOBI，清洗 HTML，取插图
+tagstore.py     标签（属性）JSON 读写：漫画 / 小说共用
 static/
   index.html    打包页
   reader.html   阅读页（封面墙 + 阅读器）
@@ -383,7 +397,8 @@ docs/           界面截图
 | GET | `/api/video/stream?path=` | 视频流：支持 `Range`（206），4K 拖动进度用 |
 | GET | `/api/video/probe?path=` | 探测编码/容器（ffprobe），返回浏览器能不能播 |
 | POST | `/api/video/open` | 用系统默认播放器打开（MKV/HEVC 兜底） |
-| POST | `/api/novel/scan` | 小说：递归列出文件夹里的 `.epub` / `.mobi` |
+| POST | `/api/novel/scan` | 小说：递归列出文件夹里的 `.epub` / `.mobi`，带属性 |
+| POST | `/api/novel/tags/set` | 设置某本小说的属性（`path` 书库根目录、`rel` 书相对路径、`tags` 数组） |
 | POST | `/api/novel/open` | 小说：解析 EPUB / MOBI，返回标题、作者、章节 HTML |
 | GET | `/api/novel/image?book=&src=` | 从 EPUB 包里取章节插图 |
 | GET | `/api/novel/cover?path=` | 取书的封面：同目录同名图片优先，其次 EPUB 内嵌 cover-image |
@@ -402,7 +417,8 @@ python -m unittest discover -s tests -v
 改名执行与冲突跳过（含交换名字、保留扩展名、整体回滚）、视频整理（扫描 / 保留目录 / 未归类进「其他」/ 重名加序号 / 移动失败回滚 / 删除失败保留）、
 Emby 剧集（只扫一层 / 括号集数 / 用户填剧名 / 取消单个 / 强制按顺序编号 / 缺号 / 建 Season 目录 / 失败回滚）、
 视频流（Range 206 / 后缀范围 / 越界 416 / 递归视频列表 / 编码探测）、
-小说（EPUB container/OPF/spine、MOBI PalmDOC、HTML 清洗、插图代理、封面墙）、
+小说（EPUB container/OPF/spine、MOBI PalmDOC、HTML 清洗、插图代理、封面墙、属性筛选）、
+标签存储（`tagstore.py`，漫画/小说各一个 JSON）、
 漫画属性（读写 `.comicpack-tags.json`、属性文件夹与筛选、有属性排最后）、
 封面设置（漫画/小说封面大小、隐藏封面标题）、
 坏包/空包、阅读会话上限，以及 HTTP 层的打开 / 取页 / 越界 404 /
@@ -430,8 +446,8 @@ Emby 剧集（只扫一层 / 括号集数 / 用户填剧名 / 取消单个 / 强
   MOBI 只支持未加密的 PalmDOC 压缩，HUFF/CDIC 压缩和 DRM 会提示无法打开，MOBI 插图也不显示；
   MOBI 的内嵌封面暂不支持，需要同目录同名图片或 `cover.*`
 - 小说/漫画的「纯净模式」只隐藏界面按钮，不改变文件内容
-- 漫画属性按**相对路径**保存在书架根目录的 `.comicpack-tags.json`：文件改名 / 移动后会失去关联，
-  需要重新设置；不要把属性文件单独拷走
+- 漫画/小说属性都按**相对路径**保存在各自库根目录的 `.comicpack-tags.json` / `.comicpack-novel-tags.json`：
+  文件改名 / 移动后会失去关联，需要重新设置；不要把属性文件单独拷走
 
 ## 异常退出后出现 500 怎么办
 
