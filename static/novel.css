@@ -211,3 +211,67 @@ body.reader-tinted .novel-empty-grid { color: var(--reader-fg, #6c7689); }
   font-size: 13px;
   padding: 18px 2px;
 }
+
+/* ---------------- 子文件夹总览：列优先 + 横向滚动 ---------------- */
+.novel-stage.folders-mode { overflow: hidden; }
+
+.novel-shelf.folders-mode {
+  height: 100%;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 18px;
+}
+
+.novel-folders {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  gap: 10px 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 12px;
+}
+
+.novel-folders::-webkit-scrollbar { height: 10px; }
+.novel-folders::-webkit-scrollbar-thumb {
+  background: #2a3140;
+  border-radius: 10px;
+  border: 3px solid #0a0c10;
+}
+
+.novel-folder-card {
+  flex: 0 0 auto;
+  width: 230px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #12161e;
+  color: #cfd6e4;
+  cursor: pointer;
+  text-align: left;
+}
+
+.novel-folder-card:hover {
+  border-color: var(--accent);
+  background: #16202e;
+}
+
+.novel-folder-icon { font-size: 20px; flex: 0 0 auto; }
+
+.novel-folder-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.novel-folder-count { flex: 0 0 auto; font-size: 11px; color: #6c7689; }

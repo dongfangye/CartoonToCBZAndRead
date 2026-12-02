@@ -11,6 +11,8 @@ const LS_PROGRESS = "comicpack.novel.progress";
 const state = {
   root: "",
   books: [],
+  folders: [],
+  folder: null,          // null = 文件夹总览；"" = 根目录；其他 = 子文件夹名
   book: null,
   index: 0,
   fontSize: 18,
@@ -134,6 +136,8 @@ async function scan(path) {
     if (!r.ok) throw new Error(r.error || "扫描失败");
     state.root = r.root;
     state.books = r.items;
+    state.folders = r.folders || [];
+    state.folder = null;
     state.tagFolders = r.tag_folders || [];
     state.tagNames = r.tag_names || [];
     state.tagFilter = "";
@@ -177,37 +181,100 @@ function showToc(open) {
 }
 
 function renderShelf() {
-  const grid = $("#novel-grid");
-  grid.innerHTML = "";
-  $("#shelf-count").textContent = String(state.books.length);
   const shelf = $("#novel-shelf");
   const empty = $("#novel-empty");
+  const stage = document.querySelector(".novel-stage");
+  const folderBox = $("#novel-folders");
+  const grid = $("#novel-grid");
+  const back = $("#btn-folder-back");
+  const hasFolders = (state.folders || []).length > 0;
+  const overview = hasFolders && state.folder === null;
 
   if (!state.books.length) {
     shelf.classList.add("hidden");
     empty.classList.remove("hidden");
+    shelf.classList.remove("folders-mode");
+    stage.classList.remove("folders-mode");
     renderTagBar();
     return;
   }
+
   shelf.classList.remove("hidden");
   empty.classList.add("hidden");
-  renderTagBar();
+  shelf.classList.toggle("folders-mode", overview);
+  stage.classList.toggle("folders-mode", overview);
+  folderBox.classList.toggle("hidden", !overview);
+  grid.classList.toggle("hidden", overview);
+  back.classList.toggle("hidden", !hasFolders || overview);
 
-  // 属性只用来筛选；属性文件夹放在顶部筛选条里，不往封面网格里塞卡片，
-  // 所以书库的列数、封面大小、卡片位置都不受影响。
-  const books = state.tagFilter
-    ? state.books.filter((b) => (b.tags || []).includes(state.tagFilter))
+  if (overview) {
+    $("#shelf-title").textContent = "书库";
+    $("#shelf-count").textContent = `${state.books.length} 本`;
+    renderTagBar();
+    renderFolders();
+    return;
+  }
+
+  const inFolder = hasFolders && state.folder !== null;
+  const baseBooks = inFolder
+    ? state.books.filter((b) => b.folder === state.folder)
     : state.books;
+  $("#shelf-title").textContent = inFolder ? (state.folder || "（根目录）") : "书库";
+  $("#shelf-count").textContent = `${baseBooks.length} 本`;
+  renderTagBar();
+  renderBookGrid(baseBooks);
+}
 
-  if (!books.length) {
+/* 子文件夹总览：从上到下排，一列排满再往右；只横向滚动，不纵向滚动 */
+function renderFolders() {
+  const box = $("#novel-folders");
+  box.innerHTML = "";
+  (state.folders || []).forEach((f) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "novel-folder-card";
+    card.title = f.name;
+
+    const icon = document.createElement("span");
+    icon.className = "novel-folder-icon";
+    icon.textContent = "📁";
+
+    const name = document.createElement("span");
+    name.className = "novel-folder-name";
+    name.textContent = f.name;
+
+    const count = document.createElement("span");
+    count.className = "novel-folder-count";
+    count.textContent = `${f.count} 本`;
+
+    card.append(icon, name, count);
+    card.addEventListener("click", () => {
+      state.folder = f.key;
+      state.tagFilter = "";
+      renderShelf();
+    });
+    box.appendChild(card);
+  });
+}
+
+function renderBookGrid(books) {
+  const grid = $("#novel-grid");
+  grid.innerHTML = "";
+  const list = state.tagFilter
+    ? books.filter((b) => (b.tags || []).includes(state.tagFilter))
+    : books;
+
+  if (!list.length) {
     const msg = document.createElement("div");
     msg.className = "novel-tag-empty";
-    msg.textContent = `没有带「${state.tagFilter}」属性的小说。`;
+    msg.textContent = state.tagFilter
+      ? `没有带「${state.tagFilter}」属性的小说。`
+      : "这个文件夹里没有 epub / mobi。";
     grid.appendChild(msg);
     return;
   }
 
-  books.forEach((book) => {
+  list.forEach((book) => {
     const card = document.createElement("div");
     card.className = "novel-card";
     card.title = book.path
@@ -271,11 +338,14 @@ function renderShelf() {
     grid.appendChild(card);
   });
 }
-
 /* ---------------- 属性筛选条 / 编辑弹窗 ---------------- */
 function renderTagBar() {
   const bar = $("#novel-tag-bar");
   bar.innerHTML = "";
+  if ((state.folders || []).length && state.folder === null) {
+    bar.classList.add("hidden");      // 文件夹总览不显示书籍属性筛选
+    return;
+  }
   const tags = state.tagFolders || [];
   if (!tags.length) {
     bar.classList.add("hidden");
@@ -604,6 +674,11 @@ $("#path").addEventListener("keydown", (e) => { if (e.key === "Enter") scan(); }
 $("#btn-toc-hide").addEventListener("click", () => showToc(false));
 $("#toc-handle").addEventListener("click", () => showToc(true));
 $("#btn-shelf").addEventListener("click", showShelf);
+$("#btn-folder-back").addEventListener("click", () => {
+  state.folder = null;
+  state.tagFilter = "";
+  renderShelf();
+});
 
 $("#btn-font-up").addEventListener("click", () => setFont(state.fontSize + 1));
 $("#btn-font-down").addEventListener("click", () => setFont(state.fontSize - 1));

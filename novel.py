@@ -92,13 +92,31 @@ def scan(root: str) -> dict:
 
     total = sum(i["size"] for i in items)
     tag_map = load_tags(base)
+    groups = {}
     for item in items:
         item["tags"] = tag_map.get(item["rel"], [])
+        parts = item["rel"].split(os.sep)
+        key = parts[0] if len(parts) > 1 else ""
+        item["folder"] = key
+        groups[key] = groups.get(key, 0) + 1
+
+    # 只有存在子文件夹时才返回文件夹列表；否则保持原来的扁平封面墙。
+    folders = []
+    if any(key for key in groups):
+        for key in sorted(groups, key=lambda k: (0 if k == "" else 1,
+                                                 packer.natural_key(k))):
+            folders.append({
+                "key": key,
+                "name": key if key else "（根目录）",
+                "count": groups[key],
+            })
+
     tag_folders = tagstore.summarize(tag_map)
     return {
         "ok": True,
         "root": base,
         "items": items,
+        "folders": folders,
         "totals": {"books": len(items), "bytes": total,
                    "size_text": packer.human_size(total)},
         "tag_folders": tag_folders,

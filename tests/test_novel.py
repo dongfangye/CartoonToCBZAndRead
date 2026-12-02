@@ -120,6 +120,30 @@ class ScanTest(unittest.TestCase):
     def test_scan_missing(self):
         self.assertFalse(novel.scan(r"C:\does\not\exist")["ok"])
 
+    def test_scan_subfolders(self):
+        with workdir() as tmp:
+            make_epub(tmp)                                  # 根目录的书
+            for name in ("子目录A", "子目录B"):
+                folder = os.path.join(tmp, name)
+                os.makedirs(folder)
+                make_epub(folder)
+                make_mobi(folder)
+
+            res = novel.scan(tmp)
+            self.assertTrue(res["ok"], res)
+            folders = {f["name"]: f["count"] for f in res["folders"]}
+            self.assertEqual(folders, {"（根目录）": 1, "子目录A": 2, "子目录B": 2})
+            by_folder = {}
+            for item in res["items"]:
+                by_folder.setdefault(item["folder"], []).append(item["name"])
+            self.assertEqual(sorted(by_folder), ["", "子目录A", "子目录B"])
+
+    def test_scan_without_subfolders_has_no_folders(self):
+        with workdir() as tmp:
+            make_epub(tmp)
+            res = novel.scan(tmp)
+            self.assertEqual(res["folders"], [])
+
     def test_tags_roundtrip(self):
         with workdir() as tmp:
             make_epub(tmp)
