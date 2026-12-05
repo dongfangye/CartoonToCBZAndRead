@@ -72,6 +72,14 @@
     write(HKEY, data);
   }
 
+  function removeMany(type, paths) {
+    const drop = new Set(paths || []);
+    if (!drop.size) return;
+    const data = all();
+    data[type] = (data[type] || []).filter((x) => !drop.has(x.path));
+    write(HKEY, data);
+  }
+
   function clearType(type) {
     const data = all();
     data[type] = [];
@@ -109,6 +117,7 @@
     list,
     add,
     remove,
+    removeMany,
     clearType,
     find,
     favorites,

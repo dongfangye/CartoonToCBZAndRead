@@ -12,6 +12,7 @@ const state = {
   sid: null,
   path: "",
   name: "",
+  folder: "",
   pages: [],
   pagesAll: [],
   offset: 0,
@@ -48,20 +49,46 @@ function recordHistory() {
   if (!window.ComicPackHistory || !state.path || !state.pages.length) return;
   const total = state.pages.length;
   const page = Math.min(total, state.index + 1);
-  const sub = state.chapters.length > 1 && state.chapterIndex >= 0
-    ? `第 ${state.chapterIndex + 1} / ${state.chapters.length} 话`
-    : "";
-  ComicPackHistory.add({
+  const chapterTotal = state.chapters.length;
+  const series = chapterTotal > 1 && state.chapterIndex >= 0;
+  const folder = state.folder || "";
+  const seriesName = folder
+    ? (folder.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || state.name)
+    : state.name;
+
+  // 同一部漫画（同一文件夹里的多话）只留一条记录，键用文件夹而不是每一话的文件路径
+  const key = series && folder ? "series:" + folder : state.path;
+  const sub = series ? `共 ${chapterTotal} 话` : "";
+  const progress = series
+    ? `第 ${state.chapterIndex + 1} / ${chapterTotal} 话 · 第 ${page} / ${total} 页`
+    : `第 ${page} / ${total} 页`;
+
+  const entry = {
     type: "comic",
-    path: state.path,
-    title: state.name,
+    path: key,
+    chapterPath: state.path,
+    title: series ? seriesName : state.name,
     sub,
     cover: "/api/library/cover?path=" + encodeURIComponent(state.path),
     href: "/reader?path=" + encodeURIComponent(state.path) + "&page=" + page,
-    progress: `第 ${page} / ${total} 页`,
+    progress,
     page,
     total,
-  });
+    chapter: series ? state.chapterIndex + 1 : 0,
+    chapterTotal: series ? chapterTotal : 0,
+  };
+  ComicPackHistory.add(entry);
+
+  // 旧版本按每一话的文件路径记录 / 收藏，读这部漫画时顺手合并掉
+  if (series && folder) {
+    const chapterPaths = state.chapters.map((c) => c.path);
+    const oldFavorites = chapterPaths.filter((p) => ComicPackHistory.isFavorite("comic", p));
+    ComicPackHistory.removeMany("comic", chapterPaths);
+    if (oldFavorites.length) {
+      oldFavorites.forEach((p) => ComicPackHistory.toggleFavorite({ type: "comic", path: p }));
+      if (!ComicPackHistory.isFavorite("comic", key)) ComicPackHistory.toggleFavorite(entry);
+    }
+  }
 }
 
 function recordHistorySoon() {
@@ -252,6 +279,7 @@ async function openDoc(r) {
   state.sid = r.id;
   state.path = r.path;
   state.name = r.name;
+  state.folder = r.folder || "";
   state.pagesAll = r.pages || [];
   state.pages = state.pagesAll;
   state.offset = 0;
@@ -370,6 +398,7 @@ function openShelfView() {
   state.pagesAll = [];
   state.offset = 0;
   state.index = 0;
+  state.folder = "";
   state.chapters = [];
   state.chapterIndex = -1;
   state.scrollBuiltFor = null;
