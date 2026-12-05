@@ -904,6 +904,16 @@ class HttpTest(unittest.TestCase):
         self.assertTrue(os.path.isdir(os.path.join(root, "其他")))
         self.assertFalse(os.path.exists(os.path.join(root, "A")))
 
+    def test_history_page(self):
+        status, _ctype, body = self.get("/history")
+        self.assertEqual(status, 200)
+        self.assertIn(b"history-page.js", body)
+        self.assertIn(b"history.js", body)
+
+        status, _ctype, body = self.get("/static/history.js")
+        self.assertEqual(status, 200)
+        self.assertIn(b"ComicPackHistory", body)
+
     def test_novel_page_and_api(self):
         status, _ctype, body = self.get("/novel")
         self.assertEqual(status, 200)

@@ -11,8 +11,35 @@ const state = {
   current: null,
   seeking: false,
   query: "",
+  pendingSeek: 0,
   probe: new Map(),     // path -> {ok, codec, playable}
 };
+
+/* ---------------- 历史记录 ---------------- */
+let historyAt = 0;
+
+function recordVideoHistory() {
+  if (!window.ComicPackHistory || !state.current) return;
+  const cur = video.currentTime || 0;
+  if (cur < 1) return;
+  const dur = Number.isFinite(video.duration) ? video.duration : 0;
+  ComicPackHistory.add({
+    type: "video",
+    path: state.current.path,
+    title: state.current.rel || state.current.name,
+    sub: state.root || "",
+    cover: "",
+    href: "/play?path=" + encodeURIComponent(state.root || "")
+      + "&file=" + encodeURIComponent(state.current.name)
+      + "&t=" + Math.floor(cur),
+    progress: `${fmtTime(cur)}${dur ? " / " + fmtTime(dur) : ""}`,
+    time: Math.floor(cur),
+    duration: Math.floor(dur),
+  });
+}
+
+window.addEventListener("pagehide", recordVideoHistory);
+window.addEventListener("beforeunload", recordVideoHistory);
 
 const BAD_EXTS = new Set([".mkv", ".avi", ".wmv", ".flv", ".rm", ".rmvb",
                           ".mpg", ".mpeg", ".ts", ".m2ts", ".mts"]);
@@ -115,6 +142,8 @@ async function scan() {
       const wanted = new URLSearchParams(location.search).get("file");
       const pick = wanted ? r.items.find((i) => i.name === wanted) : null;
       const first = pick || r.items.find((i) => !unplayableByExt(i)) || r.items[0];
+      const asked = Number(new URLSearchParams(location.search).get("t") || 0);
+      state.pendingSeek = Number.isFinite(asked) && asked > 0 ? asked : 0;
       playItem(first, false);
       probeAll();
     }
@@ -272,6 +301,14 @@ function playItem(item, autoplay) {
 
   video.src = "/api/video/stream?path=" + encodeURIComponent(item.path);
   video.load();
+  const seek = state.pendingSeek;
+  state.pendingSeek = 0;
+  if (seek > 0) {
+    video.addEventListener("loadedmetadata", () => {
+      const max = Number.isFinite(video.duration) ? video.duration - 0.5 : seek;
+      video.currentTime = Math.max(0, Math.min(seek, max));
+    }, { once: true });
+  }
   video.playbackRate = parseFloat($("#speed").value) || 1;
   if (autoplay) video.play().catch(() => {});
   highlight();
@@ -284,6 +321,10 @@ function updateTime() {
   $("#time").textContent = `${fmtTime(cur)} / ${Number.isFinite(dur) ? fmtTime(dur) : "--:--"}`;
   if (!state.seeking && Number.isFinite(dur) && dur > 0) {
     $("#seek").value = String(Math.round((cur / dur) * 1000));
+  }
+  if (!video.paused && cur >= 1 && Date.now() - historyAt > 5000) {
+    historyAt = Date.now();
+    recordVideoHistory();
   }
 }
 

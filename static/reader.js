@@ -41,6 +41,37 @@ const DEFAULT_COVER = "/static/cover-default.svg";
 let topbarHideTimer = null;
 let lastMouseY = 9999;
 
+/* ---------------- 历史记录 ---------------- */
+let historyTimer = null;
+
+function recordHistory() {
+  if (!window.ComicPackHistory || !state.path || !state.pages.length) return;
+  const total = state.pages.length;
+  const page = Math.min(total, state.index + 1);
+  const sub = state.chapters.length > 1 && state.chapterIndex >= 0
+    ? `第 ${state.chapterIndex + 1} / ${state.chapters.length} 话`
+    : "";
+  ComicPackHistory.add({
+    type: "comic",
+    path: state.path,
+    title: state.name,
+    sub,
+    cover: "/api/library/cover?path=" + encodeURIComponent(state.path),
+    href: "/reader?path=" + encodeURIComponent(state.path) + "&page=" + page,
+    progress: `第 ${page} / ${total} 页`,
+    page,
+    total,
+  });
+}
+
+function recordHistorySoon() {
+  clearTimeout(historyTimer);
+  historyTimer = setTimeout(recordHistory, 400);
+}
+
+window.addEventListener("pagehide", recordHistory);
+window.addEventListener("beforeunload", recordHistory);
+
 const ZOOM_STEP = 1.25;
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 8;
@@ -262,6 +293,7 @@ async function openDoc(r) {
         : Math.min(Math.max(saved, 0), total - 1))
     : 0;
   await goTo(start, true);
+  recordHistorySoon();
 }
 
 /* ---------------- 跳过前几张图 ---------------- */
@@ -866,6 +898,7 @@ function goTo(i, force) {
   state.index = target;
   savePos();
   updateChrome();
+  recordHistorySoon();
 
   if (state.mode === "scroll") {
     scrollToPage(target, force);
@@ -1006,6 +1039,7 @@ function onScroll() {
     state.index = idx;
     savePos();
     updateChrome();
+    recordHistorySoon();
   }
 }
 

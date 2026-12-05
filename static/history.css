@@ -1,0 +1,214 @@
+/* ComicPack — 历史记录 / 收藏 */
+
+body.history-page {
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 18px;
+  padding: 20px 24px 24px;
+}
+
+.history-side {
+  width: 190px;
+  flex: 0 0 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  background: #0f131a;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.history-side-title {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: #6c7689;
+}
+
+.history-side-fav { margin-top: 12px; }
+
+.history-cat {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #cfd6e4;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-cat:hover { background: #161c26; }
+.history-cat.active { background: #1d2a3d; color: #cfe0ff; }
+
+.history-cat-icon { font-size: 15px; flex: 0 0 auto; }
+.history-cat-name { flex: 1 1 auto; }
+.history-cat-count { font-size: 11px; color: #6c7689; }
+.history-cat.active .history-cat-count { color: #9fc0ff; }
+
+.history-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.history-head h2 {
+  margin: 0;
+  font-size: 17px;
+  color: #dfe5f0;
+  font-weight: 600;
+}
+
+.history-count { font-size: 12px; color: #6c7689; }
+
+.history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.history-list::-webkit-scrollbar { width: 10px; }
+.history-list::-webkit-scrollbar-thumb {
+  background: #2a3140;
+  border-radius: 10px;
+  border: 3px solid #080a0e;
+}
+
+.history-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  background: #0f131a;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.history-card:hover {
+  border-color: #35507d;
+  background: #121820;
+}
+
+.history-cover {
+  position: relative;
+  width: 58px;
+  height: 78px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #12161e;
+  border: 1px solid var(--line-soft);
+  font-size: 24px;
+}
+
+.history-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.history-info { flex: 1 1 auto; min-width: 0; }
+
+.history-name {
+  font-size: 13.5px;
+  color: #dfe5f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #8b94a7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-progress {
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: #9fc0ff;
+}
+
+.history-meta { margin-top: 4px; font-size: 11px; color: #5c667a; }
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.history-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: #12161e;
+  color: #cfd6e4;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.history-btn:hover { border-color: #35507d; color: #fff; }
+
+.history-btn.primary {
+  background: #26364f;
+  border-color: #3a5b8c;
+  color: #cfe0ff;
+}
+
+.history-star {
+  width: 32px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: #12161e;
+  color: #6c7689;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.history-star:hover { border-color: #6b5630; }
+.history-star.on { color: #f5c451; border-color: #6b5630; background: #1d1a12; }
+
+.history-empty {
+  padding: 46px 10px;
+  text-align: center;
+  color: #6c7689;
+  font-size: 13px;
+  line-height: 1.8;
+}

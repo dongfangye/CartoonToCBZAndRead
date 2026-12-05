@@ -622,7 +622,46 @@ function updateFooter() {
   }
   if (state.pure) text += " · 纯净模式";
   $("#novel-progress").textContent = text;
+  recordHistorySoon();
 }
+
+/* ---------------- 历史记录 ---------------- */
+let historyTimer = null;
+
+function recordHistory() {
+  if (!window.ComicPackHistory || !state.book) return;
+  const book = state.book;
+  const total = book.chapters.length;
+  const chapter = state.index + 1;
+  let progress = `第 ${chapter} / ${total} 章`;
+  if (state.novelMode === "paged") {
+    progress += ` · 第 ${Math.max(1, state.page + 1)} / ${state.pageCount} 页`;
+  }
+  const root = state.root || "";
+  const href = root
+    ? "/novel?path=" + encodeURIComponent(root) + "&book=" + encodeURIComponent(book.path)
+    : "/novel?path=" + encodeURIComponent(book.path);
+  ComicPackHistory.add({
+    type: "novel",
+    path: book.path,
+    title: book.title || book.name,
+    sub: book.author || "",
+    cover: "/api/novel/cover?path=" + encodeURIComponent(book.path),
+    href,
+    progress,
+    chapter,
+    chapterTotal: total,
+    page: state.novelMode === "paged" ? state.page + 1 : 0,
+  });
+}
+
+function recordHistorySoon() {
+  clearTimeout(historyTimer);
+  historyTimer = setTimeout(recordHistory, 400);
+}
+
+window.addEventListener("pagehide", recordHistory);
+window.addEventListener("beforeunload", recordHistory);
 
 /* ---------------- 进度记忆 ---------------- */
 function progressMap() {
@@ -774,11 +813,17 @@ window.addEventListener("comicpack:settings", (e) => {
 (function init() {
   setFont(Number(localStorage.getItem(LS_FONT)) || 18);
   renderShelf();
-  const fromUrl = new URLSearchParams(location.search).get("path");
+  const params = new URLSearchParams(location.search);
+  const fromUrl = params.get("path");
+  const wantedBook = params.get("book");
   const saved = localStorage.getItem(LS_ROOT);
   const start = fromUrl || saved;
   if (start) {
     $("#path").value = start;
-    scan(start);
+    scan(start).then(() => {
+      if (!wantedBook) return;
+      const book = state.books.find((b) => b.path === wantedBook);
+      if (book) openBook(book);
+    });
   }
 })();

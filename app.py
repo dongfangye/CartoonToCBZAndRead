@@ -469,6 +469,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("play.html")
         if path in ("/novel", "/novel.html"):
             return self._static("novel.html")
+        if path in ("/history", "/history.html"):
+            return self._static("history.html")
         if path.startswith("/static/"):
             return self._static(path[len("/static/"):])
         if path == "/api/health":
