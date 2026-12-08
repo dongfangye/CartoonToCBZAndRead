@@ -685,12 +685,24 @@ function setTagSeries(name) {
 
 function openShelfMode() {
   if (!state.tagSeries || !state.shelf) return;
-  const books = shelfVisibleItems().map((item) => ({
-    rel: item.rel,
-    title: item.name,
-    path: item.path,
-    coverPath: item.cover_path || item.path,
-  }));
+  const stripExt = (name) => String(name || "").replace(/\.(cbz|zip|epub|mobi)$/i, "");
+  const books = shelfVisibleItems().map((item) => {
+    const first = (item.chapters && item.chapters[0])
+      ? stripExt(item.chapters[0].name) : "";
+    const count = item.count || 1;
+    const bits = [`第 1 话`];
+    if (count > 1) bits.push(`共 ${count} 话`);
+    bits.push(item.size_text || "");
+    return {
+      rel: item.rel,
+      title: stripExt(item.name),
+      sub: bits.filter(Boolean).join(" · "),
+      meta: [item.dir, `${count} 话`, item.size_text].filter(Boolean).join(" · "),
+      chapter: first,
+      path: item.path,
+      coverPath: item.cover_path || item.path,
+    };
+  });
   if (!books.length) { toast("这个属性文件夹下还没有漫画"); return; }
 
   state.shelfMode = true;

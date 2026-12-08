@@ -295,6 +295,7 @@
     const el = document.createElement("div");
     el.className = "shelf-slot";
     el.dataset.rel = slot.rel;
+    if (book.meta) el.title = book.meta;
 
     const cover = document.createElement("div");
     cover.className = "shelf-slot-cover";
@@ -339,6 +340,14 @@
       scheduleSave();
     });
     el.appendChild(label);
+
+    if (book.sub) {
+      const sub = document.createElement("span");
+      sub.className = "shelf-slot-sub";
+      sub.textContent = book.sub;
+      sub.title = book.meta || "";
+      el.appendChild(sub);
+    }
     return el;
   }
 

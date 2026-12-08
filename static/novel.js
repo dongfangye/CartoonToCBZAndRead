@@ -520,6 +520,8 @@ function openShelfMode() {
     .map((b) => ({
       rel: b.rel,
       title: b.name.replace(/\.(epub|mobi)$/i, ""),
+      sub: `小说 · ${b.size_text || ""}`,
+      meta: b.size_text || "",
       path: b.path,
     }));
   if (!books.length) { toast("这个属性文件夹下还没有小说"); return; }
