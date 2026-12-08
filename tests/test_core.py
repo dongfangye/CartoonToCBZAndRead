@@ -408,12 +408,16 @@ class LibraryTest(unittest.TestCase):
             res = reader.add_def(tmp, "子1", "系列A")
             self.assertTrue(res["ok"], res)
             self.assertEqual(res["name"], "系列A/子1")
+            res = reader.add_def(tmp, "孙", "系列A/子1")
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["name"], "系列A/子1/孙")
 
             scan = reader.scan_library(tmp)
             folders = {f["name"]: f for f in scan["tag_folders"]}
             self.assertEqual(folders["系列A"]["parent"], "")
             self.assertEqual(folders["系列A/子1"]["parent"], "系列A")
-            self.assertEqual(folders["系列A/子1"]["count"], 0)
+            self.assertEqual(folders["系列A/子1/孙"]["parent"], "系列A/子1")
+            self.assertEqual(folders["系列A/子1/孙"]["count"], 0)
 
             res = reader.set_tags(tmp, "A.cbz", ["系列A/子1"])
             self.assertTrue(res["ok"], res)

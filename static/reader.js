@@ -354,7 +354,7 @@ function shelfPageCount() {
   return Math.max(1, Math.ceil(n / SHELF_PER_PAGE));
 }
 
-/* 按属性筛选后的卡片列表；系列属性会带上它的子属性 */
+/* 按属性筛选后的卡片列表；进入某个属性文件夹时包含所有下级子属性 */
 function tagFolders() {
   return (state.shelf && state.shelf.tag_folders) || [];
 }
@@ -363,28 +363,35 @@ function childTagNames(parent) {
   return tagFolders().filter((f) => f.parent === parent).map((f) => f.name);
 }
 
-function seriesTagNames(name) {
-  return new Set([name].concat(childTagNames(name)));
-}
-
-function seriesCount(name) {
-  const allowed = seriesTagNames(name);
-  const items = (state.shelf && state.shelf.items) || [];
-  return items.filter((it) => (it.tags || []).some((t) => allowed.has(t))).length;
+function isUnderTag(tag, path) {
+  return !!path && (tag === path || tag.startsWith(path + "/"));
 }
 
 function shelfVisibleItems() {
   const shelf = state.shelf;
   if (!shelf) return [];
-  if (state.tagFilter) {
-    return shelf.items.filter((it) => (it.tags || []).includes(state.tagFilter));
-  }
-  if (state.tagSeries) {
-    const allowed = seriesTagNames(state.tagSeries);
-    return shelf.items.filter((it) =>
-      (it.tags || []).some((t) => allowed.has(t)));
-  }
-  return shelf.items;
+  if (!state.tagSeries) return shelf.items;
+  return shelf.items.filter((it) =>
+    (it.tags || []).some((t) => isUnderTag(t, state.tagSeries)));
+}
+
+/* 进入属性文件夹后，卡片上不再显示与当前文件夹相关的属性 */
+function visibleTags(tags) {
+  const path = state.tagSeries;
+  if (!path) return tags || [];
+  return (tags || []).filter((t) => !isUnderTag(t, path));
+}
+
+function parentTagPath(path) {
+  if (!path) return "";
+  const idx = path.lastIndexOf("/");
+  return idx < 0 ? "" : path.slice(0, idx);
+}
+
+function tagPathCount(path) {
+  const items = (state.shelf && state.shelf.items) || [];
+  return items.filter((it) =>
+    (it.tags || []).some((t) => isUnderTag(t, path))).length;
 }
 
 async function loadShelf(path) {
@@ -535,19 +542,17 @@ function renderShelf() {  const shelf = state.shelf;
   const slice = items.slice(start, start + SHELF_PER_PAGE);
 
   $("#shelf-title").textContent = (shelf.name || shelf.path)
-    + (state.tagSeries ? ` · ${state.tagSeries}` : "");
+    + (state.tagSeries ? ` · ${state.tagSeries.replace(/\//g, " / ")}` : "");
   $("#shelf-title").title = shelf.path;
   $("#shelf-count").textContent = shelf.count ? `${shelf.count} 本` : "";
 
   $("#doc-name").textContent = "书架 · " + (shelf.name || "");
   $("#doc-name").title = shelf.path;
   setDocBadge(shelf.chapters ? `共 ${shelf.chapters} 话` : "", true);
-  $("#page-meta").textContent = state.tagFilter
-    ? `属性「${state.tagFilter}」· ${items.length} 本`
-    : (state.tagSeries
-        ? `系列「${state.tagSeries}」· ${items.length} 本`
-        : (shelf.count ? `${shelf.count} 本 · 共 ${pages} 页`
-                       : "这个文件夹（含子文件夹）里没有 cbz / zip"));
+  $("#page-meta").textContent = state.tagSeries
+    ? `属性「${state.tagSeries.replace(/\//g, " / ")}」· ${items.length} 本`
+    : (shelf.count ? `${shelf.count} 本 · 共 ${pages} 页`
+                   : "这个文件夹（含子文件夹）里没有 cbz / zip");
   $("#page-total").textContent = "0";
   $("#page-input").value = "";
 
@@ -558,17 +563,15 @@ function renderShelf() {  const shelf = state.shelf;
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "shelf-empty";
-    empty.textContent = state.tagFilter
-      ? `没有带「${state.tagFilter}」属性的漫画。`
-      : (state.tagSeries
-          ? `「${state.tagSeries}」系列下还没有漫画。`
-          : "这里没有 cbz / zip。可以换个文件夹，或先把图片打包成 cbz。");
+    empty.textContent = state.tagSeries
+      ? `「${state.tagSeries.replace(/\//g, " / ")}」下还没有漫画。`
+      : "这里没有 cbz / zip。可以换个文件夹，或先把图片打包成 cbz。";
     grid.appendChild(empty);
   } else {
     const frag = document.createDocumentFragment();
-    if (!state.batch && state.shelfPage === 1 && !state.tagFilter && !state.tagSeries) {
+    if (!state.batch && state.shelfPage === 1 && !state.tagSeries) {
       (shelf.tag_folders || []).filter((f) => !f.parent).forEach((f) => {
-        frag.appendChild(folderCard(f.name, seriesCount(f.name), () => setTagSeries(f.name)));
+        frag.appendChild(folderCard(f.name, tagPathCount(f.name), () => setTagSeries(f.name)));
       });
     }
     slice.forEach((item) => frag.appendChild(bookCard(item)));
@@ -604,7 +607,9 @@ function renderTagBar() {
   };
 
   if (state.tagSeries) {
-    bar.appendChild(chip("‹ 全部属性", false, clearTagSeries));
+    const parent = parentTagPath(state.tagSeries);
+    bar.appendChild(chip(parent ? "‹ 上一级" : "‹ 全部属性", false,
+      () => setTagSeries(parent)));
 
     const children = tags.filter((f) => f.parent === state.tagSeries);
     if (!children.length) {
@@ -614,11 +619,11 @@ function renderTagBar() {
       bar.appendChild(empty);
     }
     children.forEach((f) => {
-      const btn = chip("↳ " + f.name.split("/").pop(), state.tagFilter === f.name,
-        () => setTagFilter(f.name));
+      const btn = chip("↳ " + f.name.split("/").pop(), false,
+        () => setTagSeries(f.name));
       const n = document.createElement("span");
       n.className = "n";
-      n.textContent = String(f.count);
+      n.textContent = String(tagPathCount(f.name));
       btn.appendChild(n);
       bar.appendChild(btn);
     });
@@ -633,12 +638,12 @@ function renderTagBar() {
     return;
   }
 
-  bar.appendChild(chip("全部", !state.tagFilter && !state.tagSeries, clearTagFilter));
+  bar.appendChild(chip("全部", !state.tagSeries, clearTagSeries));
   tags.filter((f) => !f.parent).forEach((f) => {
     const btn = chip(f.name, false, () => setTagSeries(f.name));
     const n = document.createElement("span");
     n.className = "n";
-    n.textContent = String(seriesCount(f.name));
+    n.textContent = String(tagPathCount(f.name));
     btn.appendChild(n);
     bar.appendChild(btn);
   });
@@ -716,7 +721,7 @@ function bookCard(item) {
   const card = document.createElement("button");
   card.type = "button";
   card.className = "shelf-card";
-  const tags = item.tags || [];
+  const tags = visibleTags(item.tags || []);
   card.title = (item.rel || item.name)
     + (tags.length ? "　" + tags.map((t) => `【${t}】`).join("") : "");
 
@@ -788,6 +793,11 @@ function bookCard(item) {
       e.preventDefault();
       toggleBatchItem(item.rel, card);
     });
+    card.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      if (!state.selected.size) { toast("请先选择要批量添加的漫画"); return; }
+      openBatchEditor();
+    });
   } else {
     card.addEventListener("click", () => openBook(item));
     card.addEventListener("contextmenu", (e) => {
@@ -824,35 +834,37 @@ function updateBatchBar() {
 }
 
 async function applyBatchTags() {
+  openBatchEditor();
+}
+
+function openBatchEditor() {
   if (!state.selected.size) { toast("请先选择漫画"); return; }
-  const name = prompt("要给选中的漫画添加什么属性？（可用 父/子 表示子属性）");
-  if (!name || !name.trim()) return;
-  let tag = name.trim();
-  if (state.tagSeries && !tag.startsWith(state.tagSeries + "/")) {
-    tag = state.tagSeries + "/" + tag;
+  batchEditing = true;
+  editingItem = null;
+  editingSeries = state.tagSeries || "";
+  const count = state.selected.size;
+  $("#tag-modal-title").textContent = `批量添加属性 · 已选 ${count} 本`
+    + (editingSeries ? ` · ${editingSeries.replace(/\//g, " / ")}` : "");
+
+  const list = $("#tag-list");
+  list.innerHTML = "";
+  let names = (state.shelf && state.shelf.tag_names) || [];
+  if (editingSeries) {
+    names = names.filter((name) => name.startsWith(editingSeries + "/"));
   }
-  try {
-    const r = await post("/api/library/tags/batch", {
-      path: state.shelf.path,
-      rels: [...state.selected],
-      tags: [tag],
-    });
-    if (!r.ok) throw new Error(r.error || "批量添加失败");
-    const count = state.selected.size;
-    state.batch = false;
-    state.selected.clear();
-    await loadShelf(state.shelf.path);
-    toast(`已给 ${count} 本漫画添加属性【${tag}】`);
-  } catch (e) {
-    toast(e.message);
-  }
+  names.forEach((name) => addTagOption(name, false));
+  $("#tag-new").value = "";
+  $("#tag-modal").classList.remove("hidden");
+  setTimeout(() => $("#tag-new").focus(), 30);
 }
 
 /* ---------------- 属性编辑弹窗 ---------------- */
 let editingItem = null;
 let editingSeries = "";
+let batchEditing = false;
 
 function openTagEditor(item) {
+  batchEditing = false;
   editingItem = item;
   editingSeries = state.tagSeries || "";
   $("#tag-modal-title").textContent = editingSeries
@@ -900,7 +912,31 @@ function addNewTag() {
 }
 
 async function saveTags() {
-  if (!editingItem || !state.shelf) return;
+  if (!state.shelf) return;
+
+  if (batchEditing) {
+    const tags = [...document.querySelectorAll("#tag-list input:checked")]
+      .map((i) => i.value);
+    if (!tags.length) { toast("请选择或输入要添加的属性"); return; }
+    const rels = [...state.selected];
+    const series = editingSeries;
+    const path = state.shelf.path;
+    try {
+      const r = await post("/api/library/tags/batch", { path, rels, tags });
+      if (!r.ok) throw new Error(r.error || "批量添加失败");
+      state.batch = false;
+      state.selected.clear();
+      closeTagEditor();
+      await loadShelf(path);
+      if (series) { state.tagSeries = series; renderShelf(); }
+      toast(`已给 ${rels.length} 本漫画添加属性：${tags.map((t) => `【${t}】`).join("")}`);
+    } catch (e) {
+      toast(e.message);
+    }
+    return;
+  }
+
+  if (!editingItem) return;
   const selected = [...document.querySelectorAll("#tag-list input:checked")]
     .map((i) => i.value);
   // 在系列文件夹里编辑时，只替换这个系列的属性，其它主属性保持原样
@@ -933,6 +969,7 @@ async function saveTags() {
 
 function closeTagEditor() {
   editingSeries = "";
+  batchEditing = false;
   $("#tag-modal").classList.add("hidden");
 }
 

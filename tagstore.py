@@ -111,7 +111,7 @@ def _parent_of(name: str, defs: list) -> str:
         if item["name"] == name:
             return item.get("parent", "")
     if "/" in name:
-        return name.split("/", 1)[0]
+        return name.rsplit("/", 1)[0]
     return ""
 
 
