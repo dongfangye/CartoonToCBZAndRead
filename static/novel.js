@@ -234,7 +234,8 @@ function renderShelf() {
   const baseBooks = inFolder
     ? state.books.filter((b) => b.folder === state.folder)
     : state.books;
-  $("#shelf-title").textContent = inFolder ? (state.folder || "（根目录）") : "书库";
+  $("#shelf-title").textContent = (inFolder ? (state.folder || "（根目录）") : "书库")
+    + (state.tagSeries ? ` · ${state.tagSeries}` : "");
   $("#shelf-count").textContent = `${baseBooks.length} 本`;
   renderTagBar();
   renderBookGrid(baseBooks);
@@ -406,18 +407,22 @@ async function applyBatchTags() {
   if (!state.selected.size) { toast("请先选择小说"); return; }
   const name = prompt("要给选中的小说添加什么属性？（可用 父/子 表示子属性）");
   if (!name || !name.trim()) return;
+  let tag = name.trim();
+  if (state.tagSeries && !tag.startsWith(state.tagSeries + "/")) {
+    tag = state.tagSeries + "/" + tag;
+  }
   try {
     const r = await post("/api/novel/tags/batch", {
       path: state.root,
       rels: [...state.selected],
-      tags: [name.trim()],
+      tags: [tag],
     });
     if (!r.ok) throw new Error(r.error || "批量添加失败");
     const count = state.selected.size;
     state.batch = false;
     state.selected.clear();
     await scan(state.root);
-    toast(`已给 ${count} 本小说添加属性【${name.trim()}】`);
+    toast(`已给 ${count} 本小说添加属性【${tag}】`);
   } catch (e) {
     toast(e.message);
   }
@@ -453,20 +458,14 @@ function renderTagBar() {
       renderShelf();
     }));
 
-    const parent = tags.find((f) => f.name === state.tagSeries);
-    const parentBtn = chip(`📁 ${state.tagSeries} (系列)`, !state.tagFilter, () => {
-      state.tagFilter = "";
-      renderShelf();
-    });
-    if (parent) {
-      const n = document.createElement("span");
-      n.className = "n";
-      n.textContent = String(seriesCount(state.tagSeries));
-      parentBtn.appendChild(n);
+    const children = tags.filter((f) => f.parent === state.tagSeries);
+    if (!children.length) {
+      const empty = document.createElement("span");
+      empty.className = "shelf-tag-empty";
+      empty.textContent = "还没有子属性";
+      bar.appendChild(empty);
     }
-    bar.appendChild(parentBtn);
-
-    tags.filter((f) => f.parent === state.tagSeries).forEach((f) => {
+    children.forEach((f) => {
       const btn = chip("↳ " + f.name.split("/").pop(),
         state.tagFilter === f.name,
         () => setTagFilter(f.name));
@@ -541,14 +540,22 @@ async function createChildAttribute(parent) {
 }
 
 let editingBook = null;
+let editingSeries = "";
 
 function openTagEditor(book) {
   editingBook = book;
-  $("#novel-tag-title").textContent = `编辑属性 · ${book.name}`;
+  editingSeries = state.tagSeries || "";
+  $("#novel-tag-title").textContent = editingSeries
+    ? `编辑属性 · ${editingSeries} · ${book.name}`
+    : `编辑属性 · ${book.name}`;
   const list = $("#novel-tag-list");
   list.innerHTML = "";
   const current = new Set(book.tags || []);
-  (state.tagNames || []).forEach((name) => addTagOption(name, current.has(name)));
+  let names = state.tagNames || [];
+  if (editingSeries) {
+    names = names.filter((name) => name.startsWith(editingSeries + "/"));
+  }
+  names.forEach((name) => addTagOption(name, current.has(name)));
   $("#novel-tag-new").value = "";
   $("#novel-tag-modal").classList.remove("hidden");
   setTimeout(() => $("#novel-tag-new").focus(), 30);
@@ -564,15 +571,18 @@ function addTagOption(name, checked) {
   cb.value = name;
   cb.checked = !!checked;
   const span = document.createElement("span");
-  span.textContent = name;
+  span.textContent = editingSeries ? name.split("/").pop() : name;
   label.append(cb, span);
   list.appendChild(label);
 }
 
 function addNewTag() {
   const input = $("#novel-tag-new");
-  const name = input.value.trim();
+  let name = input.value.trim();
   if (!name) return;
+  if (editingSeries && !name.startsWith(editingSeries + "/")) {
+    name = editingSeries + "/" + name;
+  }
   addTagOption(name, true);
   input.value = "";
   input.focus();
@@ -580,8 +590,14 @@ function addNewTag() {
 
 async function saveTags() {
   if (!editingBook || !state.root) return;
-  const tags = [...document.querySelectorAll("#novel-tag-list input:checked")]
+  const selected = [...document.querySelectorAll("#novel-tag-list input:checked")]
     .map((i) => i.value);
+  let tags = selected;
+  if (editingSeries) {
+    const keep = (editingBook.tags || [])
+      .filter((t) => !t.startsWith(editingSeries + "/"));
+    tags = keep.concat(selected.filter((t) => !keep.includes(t)));
+  }
   try {
     const r = await post("/api/novel/tags/set", {
       path: state.root,
@@ -604,6 +620,7 @@ async function saveTags() {
 }
 
 function closeTagEditor() {
+  editingSeries = "";
   $("#novel-tag-modal").classList.add("hidden");
 }
 

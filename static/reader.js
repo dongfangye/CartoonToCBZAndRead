@@ -534,7 +534,8 @@ function renderShelf() {  const shelf = state.shelf;
   const start = (state.shelfPage - 1) * SHELF_PER_PAGE;
   const slice = items.slice(start, start + SHELF_PER_PAGE);
 
-  $("#shelf-title").textContent = shelf.name || shelf.path;
+  $("#shelf-title").textContent = (shelf.name || shelf.path)
+    + (state.tagSeries ? ` · ${state.tagSeries}` : "");
   $("#shelf-title").title = shelf.path;
   $("#shelf-count").textContent = shelf.count ? `${shelf.count} 本` : "";
 
@@ -603,24 +604,16 @@ function renderTagBar() {
   };
 
   if (state.tagSeries) {
-    const back = chip("‹ 全部属性", false, clearTagSeries);
-    bar.appendChild(back);
+    bar.appendChild(chip("‹ 全部属性", false, clearTagSeries));
 
-    const parent = tags.find((f) => f.name === state.tagSeries);
-    const parentBtn = chip(state.tagSeries + " (系列)", !state.tagFilter, () => {
-      state.tagFilter = "";
-      state.shelfPage = 1;
-      renderShelf();
-    });
-    if (parent) {
-      const n = document.createElement("span");
-      n.className = "n";
-      n.textContent = String(seriesCount(state.tagSeries));
-      parentBtn.appendChild(n);
+    const children = tags.filter((f) => f.parent === state.tagSeries);
+    if (!children.length) {
+      const empty = document.createElement("span");
+      empty.className = "shelf-tag-empty";
+      empty.textContent = "还没有子属性";
+      bar.appendChild(empty);
     }
-    bar.appendChild(parentBtn);
-
-    tags.filter((f) => f.parent === state.tagSeries).forEach((f) => {
+    children.forEach((f) => {
       const btn = chip("↳ " + f.name.split("/").pop(), state.tagFilter === f.name,
         () => setTagFilter(f.name));
       const n = document.createElement("span");
@@ -834,18 +827,22 @@ async function applyBatchTags() {
   if (!state.selected.size) { toast("请先选择漫画"); return; }
   const name = prompt("要给选中的漫画添加什么属性？（可用 父/子 表示子属性）");
   if (!name || !name.trim()) return;
+  let tag = name.trim();
+  if (state.tagSeries && !tag.startsWith(state.tagSeries + "/")) {
+    tag = state.tagSeries + "/" + tag;
+  }
   try {
     const r = await post("/api/library/tags/batch", {
       path: state.shelf.path,
       rels: [...state.selected],
-      tags: [name.trim()],
+      tags: [tag],
     });
     if (!r.ok) throw new Error(r.error || "批量添加失败");
     const count = state.selected.size;
     state.batch = false;
     state.selected.clear();
     await loadShelf(state.shelf.path);
-    toast(`已给 ${count} 本漫画添加属性【${name.trim()}】`);
+    toast(`已给 ${count} 本漫画添加属性【${tag}】`);
   } catch (e) {
     toast(e.message);
   }
@@ -853,14 +850,21 @@ async function applyBatchTags() {
 
 /* ---------------- 属性编辑弹窗 ---------------- */
 let editingItem = null;
+let editingSeries = "";
 
 function openTagEditor(item) {
   editingItem = item;
-  $("#tag-modal-title").textContent = `编辑属性 · ${item.name}`;
+  editingSeries = state.tagSeries || "";
+  $("#tag-modal-title").textContent = editingSeries
+    ? `编辑属性 · ${editingSeries} · ${item.name}`
+    : `编辑属性 · ${item.name}`;
   const list = $("#tag-list");
   list.innerHTML = "";
-  const names = (state.shelf && state.shelf.tag_names) || [];
   const current = new Set(item.tags || []);
+  let names = (state.shelf && state.shelf.tag_names) || [];
+  if (editingSeries) {
+    names = names.filter((name) => name.startsWith(editingSeries + "/"));
+  }
   names.forEach((name) => addTagOption(name, current.has(name)));
   $("#tag-new").value = "";
   $("#tag-modal").classList.remove("hidden");
@@ -878,15 +882,18 @@ function addTagOption(name, checked) {
   cb.value = name;
   cb.checked = !!checked;
   const span = document.createElement("span");
-  span.textContent = name;
+  span.textContent = editingSeries ? name.split("/").pop() : name;
   label.append(cb, span);
   list.appendChild(label);
 }
 
 function addNewTag() {
   const input = $("#tag-new");
-  const name = input.value.trim();
+  let name = input.value.trim();
   if (!name) return;
+  if (editingSeries && !name.startsWith(editingSeries + "/")) {
+    name = editingSeries + "/" + name;
+  }
   addTagOption(name, true);
   input.value = "";
   input.focus();
@@ -894,8 +901,15 @@ function addNewTag() {
 
 async function saveTags() {
   if (!editingItem || !state.shelf) return;
-  const tags = [...document.querySelectorAll("#tag-list input:checked")]
+  const selected = [...document.querySelectorAll("#tag-list input:checked")]
     .map((i) => i.value);
+  // 在系列文件夹里编辑时，只替换这个系列的属性，其它主属性保持原样
+  let tags = selected;
+  if (editingSeries) {
+    const keep = (editingItem.tags || [])
+      .filter((t) => !t.startsWith(editingSeries + "/"));
+    tags = keep.concat(selected.filter((t) => !keep.includes(t)));
+  }
   try {
     const r = await post("/api/library/tags/set", {
       path: state.shelf.path,
@@ -918,6 +932,7 @@ async function saveTags() {
 }
 
 function closeTagEditor() {
+  editingSeries = "";
   $("#tag-modal").classList.add("hidden");
 }
 

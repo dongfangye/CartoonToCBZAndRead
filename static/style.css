@@ -996,13 +996,16 @@ body.list-view .novel-card {
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(128, 128, 128, .32);
   border-radius: 10px;
-  background: #0f131a;
+  background: transparent;
 }
 
 body.list-view .shelf-card:hover,
-body.list-view .novel-card:hover { border-color: #35507d; background: #121820; }
+body.list-view .novel-card:hover {
+  border-color: var(--accent);
+  background: rgba(128, 128, 128, .1);
+}
 
 body.list-view .shelf-cover,
 body.list-view .novel-cover-wrap { display: none; }
@@ -1088,4 +1091,10 @@ body.hide-tag-labels .shelf-tag-btn { display: none !important; }
 .novel-card.selected .batch-check {
   background: var(--accent);
   border-color: var(--accent);
+}
+
+.shelf-tag-empty {
+  padding: 0 8px;
+  font-size: 12px;
+  color: #6c7689;
 }
