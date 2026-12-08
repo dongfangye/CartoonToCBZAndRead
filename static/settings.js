@@ -7,6 +7,7 @@
   const DEFAULTS = {
     bg: "default", gap: 6, novel: "scroll", skip: 0,
     cover: 240, novelCover: 150, hideTitles: false,
+    viewMode: "cover", hideTags: false,
   };
   const BGS = [
     { id: "default", name: "默认", color: "" },
@@ -42,6 +43,8 @@
     document.documentElement.style.setProperty("--shelf-cover-min", state.cover + "px");
     document.documentElement.style.setProperty("--novel-cover-min", state.novelCover + "px");
     document.body.classList.toggle("hide-cover-titles", !!state.hideTitles);
+    document.body.classList.toggle("hide-tag-labels", !!state.hideTags);
+    document.body.classList.toggle("list-view", state.viewMode === "list");
     window.dispatchEvent(new CustomEvent("comicpack:settings", {
       detail: Object.assign({}, state),
     }));

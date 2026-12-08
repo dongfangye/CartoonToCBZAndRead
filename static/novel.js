@@ -21,8 +21,11 @@ const state = {
   page: 0,
   pageCount: 1,
   tagFilter: "",
+  tagSeries: "",
   tagFolders: [],
   tagNames: [],
+  batch: false,
+  selected: new Set(),
 };
 
 if (window.ComicPackSettings) {
@@ -141,6 +144,7 @@ async function scan(path) {
     state.tagFolders = r.tag_folders || [];
     state.tagNames = r.tag_names || [];
     state.tagFilter = "";
+    state.tagSeries = "";
     state.book = null;
     state.index = 0;
     localStorage.setItem(LS_ROOT, r.root);
@@ -154,9 +158,15 @@ async function scan(path) {
 /* 书库视图：主区域显示封面墙，目录侧栏收起 */
 function showShelf() {
   state.book = null;
+  state.batch = false;
+  state.selected.clear();
   document.body.classList.remove("reading-mode");
   clearTimeout(topbarHideTimer);
   showTopbar();
+  ["#btn-view-mode", "#btn-title-toggle", "#btn-tag-toggle"].forEach((id) => {
+    const el = $(id);
+    if (el) el.classList.remove("hidden");
+  });
   const stage = document.querySelector(".novel-stage");
   stage.classList.remove("paged");
   $("#novel-article").classList.remove("paged");
@@ -208,13 +218,18 @@ function renderShelf() {
   back.classList.toggle("hidden", !hasFolders || overview);
 
   if (overview) {
+    state.batch = false;
+    state.selected.clear();
+    $("#btn-batch").classList.add("hidden");
     $("#shelf-title").textContent = "书库";
     $("#shelf-count").textContent = `${state.books.length} 本`;
     renderTagBar();
     renderFolders();
+    updateBatchBar();
     return;
   }
 
+  $("#btn-batch").classList.remove("hidden");
   const inFolder = hasFolders && state.folder !== null;
   const baseBooks = inFolder
     ? state.books.filter((b) => b.folder === state.folder)
@@ -223,6 +238,7 @@ function renderShelf() {
   $("#shelf-count").textContent = `${baseBooks.length} 本`;
   renderTagBar();
   renderBookGrid(baseBooks);
+  updateBatchBar();
 }
 
 /* 子文件夹总览：从上到下排，一列排满再往右；只横向滚动，不纵向滚动 */
@@ -251,6 +267,7 @@ function renderFolders() {
     card.addEventListener("click", () => {
       state.folder = f.key;
       state.tagFilter = "";
+      state.tagSeries = "";
       renderShelf();
     });
     box.appendChild(card);
@@ -260,16 +277,25 @@ function renderFolders() {
 function renderBookGrid(books) {
   const grid = $("#novel-grid");
   grid.innerHTML = "";
-  const list = state.tagFilter
-    ? books.filter((b) => (b.tags || []).includes(state.tagFilter))
-    : books;
+  let list = books;
+  if (state.tagFilter) {
+    list = books.filter((b) => (b.tags || []).includes(state.tagFilter));
+  } else if (state.tagSeries) {
+    const allowed = new Set([state.tagSeries].concat(
+      (state.tagFolders || [])
+        .filter((f) => f.parent === state.tagSeries)
+        .map((f) => f.name)));
+    list = books.filter((b) => (b.tags || []).some((t) => allowed.has(t)));
+  }
 
   if (!list.length) {
     const msg = document.createElement("div");
     msg.className = "novel-tag-empty";
     msg.textContent = state.tagFilter
       ? `没有带「${state.tagFilter}」属性的小说。`
-      : "这个文件夹里没有 epub / mobi。";
+      : (state.tagSeries
+          ? `「${state.tagSeries}」系列下还没有小说。`
+          : "这个文件夹里没有 epub / mobi。");
     grid.appendChild(msg);
     return;
   }
@@ -305,7 +331,7 @@ function renderBookGrid(books) {
       e.stopPropagation();
       openTagEditor(book);
     });
-    wrap.appendChild(edit);
+    if (!state.batch) wrap.appendChild(edit);
 
     const title = document.createElement("div");
     title.className = "novel-card-title";
@@ -330,13 +356,71 @@ function renderBookGrid(books) {
     }
     card.appendChild(meta);
 
-    card.addEventListener("click", () => openBook(book));
-    card.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      openTagEditor(book);
-    });
+    if (state.batch) {
+      const check = document.createElement("span");
+      check.className = "batch-check";
+      check.textContent = state.selected.has(book.rel) ? "✓" : "";
+      card.insertBefore(check, card.firstChild);
+      card.classList.toggle("selected", state.selected.has(book.rel));
+      card.addEventListener("click", (e) => {
+        e.preventDefault();
+        toggleBatchItem(book.rel, card);
+      });
+    } else {
+      card.addEventListener("click", () => openBook(book));
+      card.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        openTagEditor(book);
+      });
+    }
     grid.appendChild(card);
   });
+}
+
+function toggleBatchItem(rel, card) {
+  if (state.selected.has(rel)) {
+    state.selected.delete(rel);
+    card.classList.remove("selected");
+    const check = card.querySelector(".batch-check");
+    if (check) check.textContent = "";
+  } else {
+    state.selected.add(rel);
+    card.classList.add("selected");
+    const check = card.querySelector(".batch-check");
+    if (check) check.textContent = "✓";
+  }
+  updateBatchBar();
+}
+
+function updateBatchBar() {
+  const bar = $("#batch-bar");
+  if (!bar) return;
+  bar.classList.toggle("hidden", !state.batch);
+  $("#batch-count").textContent = String(state.selected.size);
+  const btn = $("#btn-batch");
+  btn.classList.toggle("btn-primary", state.batch);
+  btn.textContent = state.batch ? "完成" : "批量";
+}
+
+async function applyBatchTags() {
+  if (!state.selected.size) { toast("请先选择小说"); return; }
+  const name = prompt("要给选中的小说添加什么属性？（可用 父/子 表示子属性）");
+  if (!name || !name.trim()) return;
+  try {
+    const r = await post("/api/novel/tags/batch", {
+      path: state.root,
+      rels: [...state.selected],
+      tags: [name.trim()],
+    });
+    if (!r.ok) throw new Error(r.error || "批量添加失败");
+    const count = state.selected.size;
+    state.batch = false;
+    state.selected.clear();
+    await scan(state.root);
+    toast(`已给 ${count} 本小说添加属性【${name.trim()}】`);
+  } catch (e) {
+    toast(e.message);
+  }
 }
 /* ---------------- 属性筛选条 / 编辑弹窗 ---------------- */
 function renderTagBar() {
@@ -353,31 +437,107 @@ function renderTagBar() {
   }
   bar.classList.remove("hidden");
 
-  const all = document.createElement("button");
-  all.type = "button";
-  all.className = "shelf-tag-chip" + (state.tagFilter ? "" : " active");
-  all.textContent = "全部";
-  all.addEventListener("click", () => {
-    state.tagFilter = "";
-    renderShelf();
-  });
-  bar.appendChild(all);
+  const chip = (text, active, onClick) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "shelf-tag-chip" + (active ? " active" : "");
+    btn.textContent = text;
+    btn.addEventListener("click", onClick);
+    return btn;
+  };
 
-  tags.forEach((f) => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "shelf-tag-chip" + (state.tagFilter === f.name ? " active" : "");
-    chip.textContent = "📁 " + f.name;
-    const n = document.createElement("span");
-    n.className = "n";
-    n.textContent = String(f.count);
-    chip.appendChild(n);
-    chip.addEventListener("click", () => {
-      state.tagFilter = f.name;
+  if (state.tagSeries) {
+    bar.appendChild(chip("‹ 全部属性", false, () => {
+      state.tagSeries = "";
+      state.tagFilter = "";
+      renderShelf();
+    }));
+
+    const parent = tags.find((f) => f.name === state.tagSeries);
+    const parentBtn = chip(`📁 ${state.tagSeries} (系列)`, !state.tagFilter, () => {
+      state.tagFilter = "";
       renderShelf();
     });
-    bar.appendChild(chip);
+    if (parent) {
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = String(seriesCount(state.tagSeries));
+      parentBtn.appendChild(n);
+    }
+    bar.appendChild(parentBtn);
+
+    tags.filter((f) => f.parent === state.tagSeries).forEach((f) => {
+      const btn = chip("↳ " + f.name.split("/").pop(),
+        state.tagFilter === f.name,
+        () => setTagFilter(f.name));
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = String(f.count);
+      btn.appendChild(n);
+      bar.appendChild(btn);
+    });
+
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "shelf-tag-chip shelf-tag-add";
+    add.textContent = "＋ 子属性";
+    add.title = `在「${state.tagSeries}」下新建子属性`;
+    add.addEventListener("click", () => createChildAttribute(state.tagSeries));
+    bar.appendChild(add);
+    return;
+  }
+
+  bar.appendChild(chip("全部", !state.tagFilter, () => {
+    state.tagFilter = "";
+    renderShelf();
+  }));
+  tags.filter((f) => !f.parent).forEach((f) => {
+    const btn = chip("📁 " + f.name, false, () => setTagSeries(f.name));
+    const n = document.createElement("span");
+    n.className = "n";
+    n.textContent = String(seriesCount(f.name));
+    btn.appendChild(n);
+    bar.appendChild(btn);
   });
+}
+
+function setTagSeries(name) {
+  state.tagSeries = name;
+  state.tagFilter = "";
+  renderShelf();
+}
+
+function seriesCount(name) {
+  const allowed = new Set([name].concat(
+    (state.tagFolders || [])
+      .filter((f) => f.parent === name)
+      .map((f) => f.name)));
+  return (state.books || [])
+    .filter((b) => (b.tags || []).some((t) => allowed.has(t))).length;
+}
+
+function setTagFilter(name) {
+  state.tagFilter = state.tagFilter === name ? "" : name;
+  renderShelf();
+}
+
+async function createChildAttribute(parent) {
+  const name = prompt(`在「${parent}」下新建子属性：`);
+  if (!name || !name.trim()) return;
+  try {
+    const r = await post("/api/novel/tags/def", {
+      path: state.root,
+      name: name.trim(),
+      parent,
+    });
+    if (!r.ok) throw new Error(r.error || "创建失败");
+    state.tagFolders = r.tag_folders;
+    state.tagNames = r.tag_names;
+    renderShelf();
+    toast(`已创建子属性：${r.name}`);
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 let editingBook = null;
@@ -453,6 +613,9 @@ function hideDocError() {
 
 /* ---------------- 打开一本书 ---------------- */
 async function openBook(book) {
+  state.batch = false;
+  state.selected.clear();
+  $("#batch-bar").classList.add("hidden");
   try {
     const r = await post("/api/novel/open", { path: book.path });
     if (!r.ok) throw new Error(r.error || "打不开这本书");
@@ -472,6 +635,10 @@ async function openBook(book) {
     renderChapter();
     applyNovelMode();
     document.body.classList.add("reading-mode");
+    ["#btn-view-mode", "#btn-title-toggle", "#btn-tag-toggle"].forEach((id) => {
+      const el = $(id);
+      if (el) el.classList.add("hidden");
+    });
     updateBarHeight();
     showTopbar();
     scheduleTopbarHide(1800);
@@ -721,6 +888,42 @@ $("#btn-folder-back").addEventListener("click", () => {
 
 $("#btn-font-up").addEventListener("click", () => setFont(state.fontSize + 1));
 $("#btn-font-down").addEventListener("click", () => setFont(state.fontSize - 1));
+
+/* 书库顶栏：封面/文字视图、封面文字、属性显示 */
+function refreshViewButtons() {
+  if (!window.ComicPackSettings) return;
+  const s = ComicPackSettings.get();
+  $("#btn-view-mode").classList.toggle("active", s.viewMode === "list");
+  $("#btn-title-toggle").classList.toggle("active", !!s.hideTitles);
+  $("#btn-tag-toggle").classList.toggle("active", !!s.hideTags);
+}
+$("#btn-view-mode").addEventListener("click", () => {
+  const s = ComicPackSettings.get();
+  ComicPackSettings.set({ viewMode: s.viewMode === "list" ? "cover" : "list" });
+});
+$("#btn-title-toggle").addEventListener("click", () => {
+  const s = ComicPackSettings.get();
+  ComicPackSettings.set({ hideTitles: !s.hideTitles });
+});
+$("#btn-tag-toggle").addEventListener("click", () => {
+  const s = ComicPackSettings.get();
+  ComicPackSettings.set({ hideTags: !s.hideTags });
+});
+window.addEventListener("comicpack:settings", refreshViewButtons);
+refreshViewButtons();
+
+/* 批量添加属性 */
+$("#btn-batch").addEventListener("click", () => {
+  state.batch = !state.batch;
+  state.selected.clear();
+  renderShelf();
+});
+$("#batch-tag").addEventListener("click", applyBatchTags);
+$("#batch-cancel").addEventListener("click", () => {
+  state.batch = false;
+  state.selected.clear();
+  renderShelf();
+});
 
 $("#btn-pure").addEventListener("click", () => setPure(true));
 $("#btn-exit-pure").addEventListener("click", () => setPure(false));

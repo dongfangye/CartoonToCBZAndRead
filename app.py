@@ -26,6 +26,8 @@ app.py — ComicPack 本地 Web 服务
   POST /api/reader/close/<sid> 关闭阅读会话
   POST /api/library/scan       封面墙扫描（含属性）
   POST /api/library/tags/set   设置某张卡片的属性
+  POST /api/library/tags/def   创建属性 / 子属性
+  POST /api/library/tags/batch 批量追加属性
   POST /api/rename/scan        预览视频改名（只算不改）
   POST /api/rename/apply       执行改名，绝不覆盖
   POST /api/organize/scan      扫描视频整理：递归找视频 + 同名字幕
@@ -40,6 +42,8 @@ app.py — ComicPack 本地 Web 服务
   POST /api/video/open         用系统默认播放器打开（MKV/HEVC 兜底）
   POST /api/novel/scan         列出文件夹里的 EPUB / MOBI
   POST /api/novel/tags/set     设置某本小说的属性
+  POST /api/novel/tags/def     创建小说属性 / 子属性
+  POST /api/novel/tags/batch   批量追加小说属性
   POST /api/novel/open         解析 EPUB / MOBI，返回章节
   GET  /api/novel/image        取 EPUB 里的插图
   POST /api/shutdown           关闭服务
@@ -579,6 +583,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(reader.set_tags(
                     data.get("path") or "", data.get("rel") or "",
                     data.get("tags") or []))
+            if path == "/api/library/tags/batch":
+                return self._json(reader.batch_add(
+                    data.get("path") or "", data.get("rels") or [],
+                    data.get("tags") or []))
+            if path == "/api/library/tags/def":
+                return self._json(reader.add_def(
+                    data.get("path") or "", data.get("name") or "",
+                    data.get("parent") or ""))
             if path == "/api/rename/scan":
                 return self._json(namer.scan(data.get("path") or ""))
             if path == "/api/rename/apply":
@@ -602,6 +614,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(novel.set_tags(
                     data.get("path") or "", data.get("rel") or "",
                     data.get("tags") or []))
+            if path == "/api/novel/tags/batch":
+                return self._json(novel.batch_add(
+                    data.get("path") or "", data.get("rels") or [],
+                    data.get("tags") or []))
+            if path == "/api/novel/tags/def":
+                return self._json(novel.add_def(
+                    data.get("path") or "", data.get("name") or "",
+                    data.get("parent") or ""))
             if path == "/api/novel/open":
                 return self._json(novel.open_book(data.get("path") or ""))
             if path == "/api/video/list":

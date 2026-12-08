@@ -91,6 +91,10 @@
     return Array.isArray(value) ? value : [];
   }
 
+  function clearFavorites() {
+    write(FKEY, []);
+  }
+
   function isFavorite(type, path) {
     return favorites().some((x) => x.type === type && x.path === path);
   }
@@ -123,6 +127,7 @@
     favorites,
     isFavorite,
     toggleFavorite,
+    clearFavorites,
     types: TYPES,
   };
 })();

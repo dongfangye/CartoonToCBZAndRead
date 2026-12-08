@@ -295,11 +295,8 @@ def scan_library(root: str, max_depth: int = 8, max_books: int = 5000) -> dict:
 
     # 属性（标签）：键是卡片的相对路径 rel；有属性的排到最后
     tag_map = load_tags(base)
-    counts = {}
     for item in shelf:
         item["tags"] = tag_map.get(item["rel"], [])
-        for tag in item["tags"]:
-            counts[tag] = counts.get(tag, 0) + 1
 
     shelf.sort(key=lambda it: (
         1 if it.get("tags") else 0,                    # 没属性在前，有属性在后
@@ -307,9 +304,7 @@ def scan_library(root: str, max_depth: int = 8, max_books: int = 5000) -> dict:
         packer.natural_key(it["dir"]),
         packer.natural_key(it["name"])))
 
-    tag_folders = [{"name": t, "count": c}
-                   for t, c in sorted(counts.items(),
-                                      key=lambda kv: packer.natural_key(kv[0]))]
+    tag_folders = tagstore.summarize(tag_map, load_defs(base))
 
     return {
         "ok": True,
@@ -335,8 +330,20 @@ def load_tags(root: str) -> dict:
     return tagstore.load(root, TAGS_FILE)
 
 
+def load_defs(root: str) -> list:
+    return tagstore.load_defs(root, TAGS_FILE)
+
+
 def set_tags(root: str, rel: str, tags: list) -> dict:
     return tagstore.set_tags(root, TAGS_FILE, rel, tags)
+
+
+def batch_add(root: str, rels: list, tags: list) -> dict:
+    return tagstore.batch_add(root, TAGS_FILE, rels, tags)
+
+
+def add_def(root: str, name: str, parent: str) -> dict:
+    return tagstore.add_def(root, TAGS_FILE, name, parent)
 
 def _archive_pages(zf: zipfile.ZipFile) -> list:
     """包内的图片条目，按自然顺序排列（001.jpg < 002.jpg < 010.jpg）。"""

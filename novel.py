@@ -51,8 +51,20 @@ def load_tags(root: str) -> dict:
     return tagstore.load(root, NOVEL_TAGS_FILE)
 
 
+def load_defs(root: str) -> list:
+    return tagstore.load_defs(root, NOVEL_TAGS_FILE)
+
+
 def set_tags(root: str, rel: str, tags: list) -> dict:
     return tagstore.set_tags(root, NOVEL_TAGS_FILE, rel, tags)
+
+
+def batch_add(root: str, rels: list, tags: list) -> dict:
+    return tagstore.batch_add(root, NOVEL_TAGS_FILE, rels, tags)
+
+
+def add_def(root: str, name: str, parent: str) -> dict:
+    return tagstore.add_def(root, NOVEL_TAGS_FILE, name, parent)
 
 
 def scan(root: str) -> dict:
@@ -111,7 +123,7 @@ def scan(root: str) -> dict:
                 "count": groups[key],
             })
 
-    tag_folders = tagstore.summarize(tag_map)
+    tag_folders = tagstore.summarize(tag_map, load_defs(base))
     return {
         "ok": True,
         "root": base,

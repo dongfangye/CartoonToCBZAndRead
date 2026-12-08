@@ -166,6 +166,29 @@ class ScanTest(unittest.TestCase):
             self.assertEqual(res["tags"], [])
             self.assertEqual(novel.scan(tmp)["items"][0]["tags"], [])
 
+    def test_series_defs_and_batch(self):
+        with workdir() as tmp:
+            make_epub(tmp)
+            make_mobi(tmp)
+
+            res = novel.add_def(tmp, "书系", "")
+            self.assertTrue(res["ok"], res)
+            res = novel.add_def(tmp, "子类", "书系")
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["name"], "书系/子类")
+
+            folders = {f["name"]: f for f in novel.scan(tmp)["tag_folders"]}
+            self.assertEqual(folders["书系"]["parent"], "")
+            self.assertEqual(folders["书系/子类"]["parent"], "书系")
+            self.assertEqual(folders["书系/子类"]["count"], 0)
+
+            res = novel.batch_add(tmp, ["测试.epub", "测试.mobi"], ["书系"])
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["changed"], 2)
+            by_name = {i["name"]: i for i in novel.scan(tmp)["items"]}
+            self.assertEqual(by_name["测试.epub"]["tags"], ["书系"])
+            self.assertEqual(by_name["测试.mobi"]["tags"], ["书系"])
+
     def test_tag_validation(self):
         with workdir() as tmp:
             self.assertFalse(novel.set_tags(tmp, "../etc", ["x"])["ok"])

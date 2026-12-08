@@ -398,6 +398,36 @@ class LibraryTest(unittest.TestCase):
             self.assertFalse(reader.set_tags(tmp, "", ["x"])["ok"])
             self.assertFalse(reader.set_tags(os.path.join(tmp, "nope"), "a", ["x"])["ok"])
 
+    def test_series_defs_and_batch(self):
+        with workdir() as tmp:
+            self._make_cbz(tmp, "A.cbz")
+            self._make_cbz(tmp, "B.cbz")
+
+            res = reader.add_def(tmp, "系列A", "")
+            self.assertTrue(res["ok"], res)
+            res = reader.add_def(tmp, "子1", "系列A")
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["name"], "系列A/子1")
+
+            scan = reader.scan_library(tmp)
+            folders = {f["name"]: f for f in scan["tag_folders"]}
+            self.assertEqual(folders["系列A"]["parent"], "")
+            self.assertEqual(folders["系列A/子1"]["parent"], "系列A")
+            self.assertEqual(folders["系列A/子1"]["count"], 0)
+
+            res = reader.set_tags(tmp, "A.cbz", ["系列A/子1"])
+            self.assertTrue(res["ok"], res)
+            res = reader.batch_add(tmp, ["A.cbz", "B.cbz"], ["系列A"])
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["changed"], 2)
+
+            by_name = {i["name"]: i for i in reader.scan_library(tmp)["items"]}
+            self.assertEqual(by_name["A.cbz"]["tags"], ["系列A/子1", "系列A"])
+            self.assertEqual(by_name["B.cbz"]["tags"], ["系列A"])
+
+            # 子属性独立：只给了子属性时，父属性计数仍按实际分配算
+            self.assertTrue(reader.batch_add(tmp, [], ["x"])["ok"] is False)
+
     def test_cover_bytes(self):
         with workdir() as tmp:
             book = self._make_cbz(tmp, "第01话.cbz")
@@ -876,7 +906,22 @@ class HttpTest(unittest.TestCase):
         self.assertTrue(scan["ok"], scan)
         self.assertEqual(scan["items"][0]["tags"], ["A", "B"])
         self.assertEqual(scan["tag_folders"],
-                         [{"name": "A", "count": 1}, {"name": "B", "count": 1}])
+                         [{"name": "A", "parent": "", "count": 1},
+                          {"name": "B", "parent": "", "count": 1}])
+
+        res = self.post("/api/library/tags/def", {"path": lib, "name": "系列"})
+        self.assertTrue(res["ok"], res)
+        res = self.post("/api/library/tags/def",
+                        {"path": lib, "name": "子", "parent": "系列"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["name"], "系列/子")
+        res = self.post("/api/library/tags/batch",
+                        {"path": lib, "rels": ["书.cbz"], "tags": ["系列"]})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["changed"], 1)
+        scan = self.post("/api/library/scan", {"path": lib})
+        self.assertIn("系列/子", [f["name"] for f in scan["tag_folders"]])
+        self.assertEqual(scan["items"][0]["tags"], ["A", "B", "系列"])
 
     def test_organize_page_and_api(self):
         status, _ctype, body = self.get("/organize")
@@ -951,7 +996,8 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(tagged["tag_names"], ["连载"])
         scan = self.post("/api/novel/scan", {"path": folder})
         self.assertEqual(scan["items"][0]["tags"], ["连载"])
-        self.assertEqual(scan["tag_folders"], [{"name": "连载", "count": 1}])
+        self.assertEqual(scan["tag_folders"],
+                         [{"name": "连载", "parent": "", "count": 1}])
 
         opened = self.post("/api/novel/open", {"path": book})
         self.assertTrue(opened["ok"], opened)

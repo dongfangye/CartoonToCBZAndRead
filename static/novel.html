@@ -45,6 +45,9 @@
 
     <span class="sep"></span>
 
+    <button id="btn-view-mode" class="icon-btn hidden" title="封面 / 文字视图">▤</button>
+    <button id="btn-title-toggle" class="icon-btn hidden" title="显示 / 隐藏封面文字">Aa</button>
+    <button id="btn-tag-toggle" class="icon-btn hidden" title="显示 / 隐藏属性标签">🏷</button>
     <button id="btn-settings" class="icon-btn" title="阅读设置">⚙</button>
     <button id="btn-pure" class="icon-btn" title="纯净模式：只留侧边栏">◐</button>
 
@@ -91,10 +94,16 @@
         <button id="btn-folder-back" class="icon-btn hidden" title="返回文件夹列表">‹</button>
         <span id="shelf-title" class="lib-title">书库</span>
         <span id="shelf-count" class="shelf-count"></span>
+        <button id="btn-batch" class="btn btn-sm shelf-batch-btn" title="批量添加属性">批量</button>
       </div>
       <div id="novel-tag-bar" class="shelf-tag-bar novel-tag-bar hidden"></div>
       <div id="novel-folders" class="novel-folders hidden"></div>
       <div id="novel-grid" class="novel-grid"></div>
+      <div id="batch-bar" class="batch-bar hidden">
+        <span>已选 <b id="batch-count">0</b> 本</span>
+        <button id="batch-tag" class="btn btn-sm btn-primary">添加属性</button>
+        <button id="batch-cancel" class="btn btn-sm">取消</button>
+      </div>
     </div>
 
     <article id="novel-article" class="novel-article hidden"></article>

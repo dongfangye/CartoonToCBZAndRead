@@ -212,3 +212,17 @@ body.history-page {
   font-size: 13px;
   line-height: 1.8;
 }
+
+.history-clear {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #12161e;
+  color: #8b94a7;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.history-clear:hover { border-color: #7a3b3b; color: #ffb4b4; }

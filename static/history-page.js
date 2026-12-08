@@ -175,6 +175,15 @@
     });
   });
 
+  $("#history-clear").addEventListener("click", () => {
+    const label = CATS[cat].name;
+    if (!confirm(`清空「${label}」？此操作只删除浏览器里的记录，不影响文件。`)) return;
+    if (cat === "favorites") ComicPackHistory.clearFavorites();
+    else ComicPackHistory.clearType(cat);
+    renderCounts();
+    render();
+  });
+
   renderCounts();
   render();
 })();
