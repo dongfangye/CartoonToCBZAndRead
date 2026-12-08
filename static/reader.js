@@ -916,6 +916,7 @@ function openBatchEditor() {
   batchEditing = true;
   editingItem = null;
   editingSeries = state.tagSeries || "";
+  editingScope = new Set();
   const count = state.selected.size;
   $("#tag-modal-title").textContent = `批量添加属性 · 已选 ${count} 本`
     + (editingSeries ? ` · ${editingSeries.replace(/\//g, " / ")}` : "");
@@ -924,9 +925,13 @@ function openBatchEditor() {
   list.innerHTML = "";
   let names = (state.shelf && state.shelf.tag_names) || [];
   if (editingSeries) {
+    appendMainTagGroup(list, new Set());
     names = names.filter((name) => name.startsWith(editingSeries + "/"));
   }
-  names.forEach((name) => addTagOption(name, false));
+  names.forEach((name) => {
+    editingScope.add(name);
+    addTagOption(name, false);
+  });
   $("#tag-new").value = "";
   $("#tag-modal").classList.remove("hidden");
   setTimeout(() => $("#tag-new").focus(), 30);
@@ -935,30 +940,58 @@ function openBatchEditor() {
 /* ---------------- 属性编辑弹窗 ---------------- */
 let editingItem = null;
 let editingSeries = "";
+let editingScope = new Set();
 let batchEditing = false;
 
 function openTagEditor(item) {
   batchEditing = false;
   editingItem = item;
   editingSeries = state.tagSeries || "";
+  editingScope = new Set();
   $("#tag-modal-title").textContent = editingSeries
     ? `编辑属性 · ${editingSeries} · ${item.name}`
     : `编辑属性 · ${item.name}`;
   const list = $("#tag-list");
   list.innerHTML = "";
   const current = new Set(item.tags || []);
-  let names = (state.shelf && state.shelf.tag_names) || [];
   if (editingSeries) {
-    names = names.filter((name) => name.startsWith(editingSeries + "/"));
+    appendMainTagGroup(list, current);
+    const names = ((state.shelf && state.shelf.tag_names) || [])
+      .filter((name) => name.startsWith(editingSeries + "/"));
+    names.forEach((name) => {
+      editingScope.add(name);
+      addTagOption(name, current.has(name));
+    });
+  } else {
+    const names = (state.shelf && state.shelf.tag_names) || [];
+    names.forEach((name) => addTagOption(name, current.has(name)));
   }
-  names.forEach((name) => addTagOption(name, current.has(name)));
   $("#tag-new").value = "";
   $("#tag-modal").classList.remove("hidden");
   setTimeout(() => $("#tag-new").focus(), 30);
 }
 
-function addTagOption(name, checked) {
-  const list = $("#tag-list");
+/* 子属性编辑时：主属性折叠在顶部，展开后可以补上遗漏的主属性 */
+function appendMainTagGroup(list, current) {
+  const mains = tagFolders().filter((f) => !f.parent);
+  if (!mains.length) return;
+  const details = document.createElement("details");
+  details.className = "tag-group";
+  const summary = document.createElement("summary");
+  summary.textContent = `主属性（${mains.length}）· 点击展开`;
+  details.appendChild(summary);
+  const box = document.createElement("div");
+  box.className = "tag-main-list";
+  mains.forEach((f) => {
+    editingScope.add(f.name);
+    addTagOption(f.name, current.has(f.name), box);
+  });
+  details.appendChild(box);
+  list.appendChild(details);
+}
+
+function addTagOption(name, checked, container) {
+  const list = container || $("#tag-list");
   const exists = [...list.querySelectorAll("input")].some((i) => i.value === name);
   if (exists) return;
   const label = document.createElement("label");
@@ -980,6 +1013,7 @@ function addNewTag() {
   if (editingSeries && !name.startsWith(editingSeries + "/")) {
     name = editingSeries + "/" + name;
   }
+  editingScope.add(name);
   addTagOption(name, true);
   input.value = "";
   input.focus();
@@ -1013,11 +1047,12 @@ async function saveTags() {
   if (!editingItem) return;
   const selected = [...document.querySelectorAll("#tag-list input:checked")]
     .map((i) => i.value);
-  // 在系列文件夹里编辑时，只替换这个系列的属性，其它主属性保持原样
+  // 在子属性文件夹里编辑时，只替换这个文件夹可编辑的属性（子属性 + 折叠的主属性），
+  // 其它属性保持原样
   let tags = selected;
   if (editingSeries) {
     const keep = (editingItem.tags || [])
-      .filter((t) => !t.startsWith(editingSeries + "/"));
+      .filter((t) => !editingScope.has(t));
     tags = keep.concat(selected.filter((t) => !keep.includes(t)));
   }
   try {
@@ -1043,6 +1078,7 @@ async function saveTags() {
 
 function closeTagEditor() {
   editingSeries = "";
+  editingScope = new Set();
   batchEditing = false;
   $("#tag-modal").classList.add("hidden");
 }

@@ -414,6 +414,7 @@ function openBatchEditor() {
   batchEditing = true;
   editingBook = null;
   editingSeries = state.tagSeries || "";
+  editingScope = new Set();
   const count = state.selected.size;
   $("#novel-tag-title").textContent = `批量添加属性 · 已选 ${count} 本`
     + (editingSeries ? ` · ${editingSeries.replace(/\//g, " / ")}` : "");
@@ -422,9 +423,13 @@ function openBatchEditor() {
   list.innerHTML = "";
   let names = state.tagNames || [];
   if (editingSeries) {
+    appendMainTagGroup(list, new Set());
     names = names.filter((name) => name.startsWith(editingSeries + "/"));
   }
-  names.forEach((name) => addTagOption(name, false));
+  names.forEach((name) => {
+    editingScope.add(name);
+    addTagOption(name, false);
+  });
   $("#novel-tag-new").value = "";
   $("#novel-tag-modal").classList.remove("hidden");
   setTimeout(() => $("#novel-tag-new").focus(), 30);
@@ -611,30 +616,57 @@ async function createChildAttribute(parent) {
 
 let editingBook = null;
 let editingSeries = "";
+let editingScope = new Set();
 let batchEditing = false;
 
 function openTagEditor(book) {
   batchEditing = false;
   editingBook = book;
   editingSeries = state.tagSeries || "";
+  editingScope = new Set();
   $("#novel-tag-title").textContent = editingSeries
     ? `编辑属性 · ${editingSeries} · ${book.name}`
     : `编辑属性 · ${book.name}`;
   const list = $("#novel-tag-list");
   list.innerHTML = "";
   const current = new Set(book.tags || []);
-  let names = state.tagNames || [];
   if (editingSeries) {
-    names = names.filter((name) => name.startsWith(editingSeries + "/"));
+    appendMainTagGroup(list, current);
+    const names = (state.tagNames || [])
+      .filter((name) => name.startsWith(editingSeries + "/"));
+    names.forEach((name) => {
+      editingScope.add(name);
+      addTagOption(name, current.has(name));
+    });
+  } else {
+    (state.tagNames || []).forEach((name) => addTagOption(name, current.has(name)));
   }
-  names.forEach((name) => addTagOption(name, current.has(name)));
   $("#novel-tag-new").value = "";
   $("#novel-tag-modal").classList.remove("hidden");
   setTimeout(() => $("#novel-tag-new").focus(), 30);
 }
 
-function addTagOption(name, checked) {
-  const list = $("#novel-tag-list");
+/* 子属性编辑时：主属性折叠在顶部，展开后可以补上遗漏的主属性 */
+function appendMainTagGroup(list, current) {
+  const mains = (state.tagFolders || []).filter((f) => !f.parent);
+  if (!mains.length) return;
+  const details = document.createElement("details");
+  details.className = "tag-group";
+  const summary = document.createElement("summary");
+  summary.textContent = `主属性（${mains.length}）· 点击展开`;
+  details.appendChild(summary);
+  const box = document.createElement("div");
+  box.className = "tag-main-list";
+  mains.forEach((f) => {
+    editingScope.add(f.name);
+    addTagOption(f.name, current.has(f.name), box);
+  });
+  details.appendChild(box);
+  list.appendChild(details);
+}
+
+function addTagOption(name, checked, container) {
+  const list = container || $("#novel-tag-list");
   if ([...list.querySelectorAll("input")].some((i) => i.value === name)) return;
   const label = document.createElement("label");
   label.className = "tag-item";
@@ -655,6 +687,7 @@ function addNewTag() {
   if (editingSeries && !name.startsWith(editingSeries + "/")) {
     name = editingSeries + "/" + name;
   }
+  editingScope.add(name);
   addTagOption(name, true);
   input.value = "";
   input.focus();
@@ -691,7 +724,7 @@ async function saveTags() {
   let tags = selected;
   if (editingSeries) {
     const keep = (editingBook.tags || [])
-      .filter((t) => !t.startsWith(editingSeries + "/"));
+      .filter((t) => !editingScope.has(t));
     tags = keep.concat(selected.filter((t) => !keep.includes(t)));
   }
   try {
@@ -717,6 +750,7 @@ async function saveTags() {
 
 function closeTagEditor() {
   editingSeries = "";
+  editingScope = new Set();
   batchEditing = false;
   $("#novel-tag-modal").classList.add("hidden");
 }
