@@ -690,14 +690,17 @@ function openShelfMode() {
     const first = (item.chapters && item.chapters[0])
       ? stripExt(item.chapters[0].name) : "";
     const count = item.count || 1;
-    const bits = [`第 1 话`];
-    if (count > 1) bits.push(`共 ${count} 话`);
-    bits.push(item.size_text || "");
+    const subBits = ["第 1 话"];
+    if (count > 1) subBits.push(`共 ${count} 话`);
+    const metaBits = [];
+    if (item.dir) metaBits.push(item.dir);
+    if (count > 1) metaBits.push(`${count} 话`);
+    if (item.size_text) metaBits.push(item.size_text);
     return {
       rel: item.rel,
       title: stripExt(item.name),
-      sub: bits.filter(Boolean).join(" · "),
-      meta: [item.dir, `${count} 话`, item.size_text].filter(Boolean).join(" · "),
+      sub: subBits.join(" · "),
+      meta: metaBits.join(" · "),
       chapter: first,
       path: item.path,
       coverPath: item.cover_path || item.path,

@@ -345,8 +345,13 @@
       const sub = document.createElement("span");
       sub.className = "shelf-slot-sub";
       sub.textContent = book.sub;
-      sub.title = book.meta || "";
       el.appendChild(sub);
+    }
+    if (book.meta) {
+      const meta = document.createElement("span");
+      meta.className = "shelf-slot-meta";
+      meta.textContent = book.meta;
+      el.appendChild(meta);
     }
     return el;
   }

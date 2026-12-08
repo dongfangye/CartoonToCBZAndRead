@@ -520,7 +520,7 @@ function openShelfMode() {
     .map((b) => ({
       rel: b.rel,
       title: b.name.replace(/\.(epub|mobi)$/i, ""),
-      sub: `小说 · ${b.size_text || ""}`,
+      sub: "小说",
       meta: b.size_text || "",
       path: b.path,
     }));
