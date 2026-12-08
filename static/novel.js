@@ -22,6 +22,7 @@ const state = {
   pageCount: 1,
   tagFilter: "",
   tagSeries: "",
+  shelfMode: false,
   tagFolders: [],
   tagNames: [],
   batch: false,
@@ -157,6 +158,7 @@ async function scan(path) {
 
 /* 书库视图：主区域显示封面墙，目录侧栏收起 */
 function showShelf() {
+  if (state.shelfMode) closeShelfMode();
   state.book = null;
   state.batch = false;
   state.selected.clear();
@@ -191,6 +193,7 @@ function showToc(open) {
 }
 
 function renderShelf() {
+  if (state.shelfMode) return;
   const shelf = $("#novel-shelf");
   const empty = $("#novel-empty");
   const stage = document.querySelector(".novel-stage");
@@ -479,6 +482,10 @@ function renderTagBar() {
     add.title = `在「${state.tagSeries}」下新建子属性`;
     add.addEventListener("click", () => createChildAttribute(state.tagSeries));
     bar.appendChild(add);
+
+    const shelfBtn = chip("📚 书架模式", false, openShelfMode);
+    shelfBtn.title = "把这个属性文件夹布置成木质书架";
+    bar.appendChild(shelfBtn);
     return;
   }
 
@@ -499,6 +506,64 @@ function renderTagBar() {
 function setTagSeries(name) {
   state.tagSeries = name;
   state.tagFilter = "";
+  renderShelf();
+}
+
+function openShelfMode() {
+  if (!state.tagSeries || !state.root) return;
+  const inFolder = (state.folders || []).length && state.folder !== null;
+  const baseBooks = inFolder
+    ? state.books.filter((b) => b.folder === state.folder)
+    : state.books;
+  const books = baseBooks
+    .filter((b) => (b.tags || []).some((t) => isUnderTag(t, state.tagSeries)))
+    .map((b) => ({
+      rel: b.rel,
+      title: b.name.replace(/\.(epub|mobi)$/i, ""),
+      path: b.path,
+    }));
+  if (!books.length) { toast("这个属性文件夹下还没有小说"); return; }
+
+  state.shelfMode = true;
+  state.batch = false;
+  state.selected.clear();
+  $("#batch-bar").classList.add("hidden");
+  $("#novel-tag-bar").classList.add("hidden");
+  $("#novel-grid").classList.add("hidden");
+  $("#novel-folders").classList.add("hidden");
+  $("#btn-batch").classList.add("hidden");
+  document.querySelector(".novel-shelf-head").classList.add("hidden");
+  document.querySelector(".novel-shelf").classList.add("shelf-mode");
+  document.querySelector(".novel-stage").classList.add("shelf-mode");
+
+  ComicPackShelfView.open($("#shelf-view"), {
+    kind: "novel",
+    root: state.root,
+    tag: state.tagSeries,
+    books,
+    getUrl: "/api/novel/shelf/get",
+    saveUrl: "/api/novel/shelf/save",
+    coverFor: (book) => "/api/novel/cover?path=" + encodeURIComponent(book.path),
+    toast,
+    onOpen: (book) => {
+      const item = state.books.find((b) => b.rel === book.rel);
+      closeShelfMode();
+      if (item) openBook(item);
+    },
+    onExit: closeShelfMode,
+  });
+}
+
+function closeShelfMode() {
+  state.shelfMode = false;
+  $("#shelf-view").classList.add("hidden");
+  $("#shelf-view").innerHTML = "";
+  document.querySelector(".novel-shelf").classList.remove("shelf-mode");
+  document.querySelector(".novel-stage").classList.remove("shelf-mode");
+  document.querySelector(".novel-shelf-head").classList.remove("hidden");
+  $("#novel-tag-bar").classList.remove("hidden");
+  $("#novel-grid").classList.remove("hidden");
+  $("#btn-batch").classList.remove("hidden");
   renderShelf();
 }
 

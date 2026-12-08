@@ -1,0 +1,205 @@
+/* ComicPack — 木质书架视图（漫画 / 小说共用） */
+
+.shelf-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 2px 26px;
+}
+
+.shelf-view::-webkit-scrollbar { width: 10px; }
+.shelf-view::-webkit-scrollbar-thumb {
+  background: #2a3140;
+  border-radius: 10px;
+  border: 3px solid #080a0e;
+}
+
+.novel-shelf.shelf-mode {
+  height: 100%;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 18px;
+}
+
+.novel-stage.shelf-mode { overflow: hidden; }
+
+.shelfview-loading {
+  padding: 40px;
+  text-align: center;
+  color: #8b94a7;
+  font-size: 13px;
+}
+
+.shelfview-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.shelfview-title { font-size: 14px; color: #dfe5f0; font-weight: 600; }
+.shelfview-count { font-size: 12px; color: #8b94a7; }
+.shelfview-hint { margin-left: auto; font-size: 11px; color: #6c7689; }
+
+.shelfview-layers { display: flex; flex-direction: column; gap: 4px; }
+
+/* 木质层 */
+.wood-layer {
+  padding: 10px 12px 0;
+  border-radius: 10px;
+  border: 1px solid #5a3a22;
+  background:
+    linear-gradient(180deg, rgba(255, 220, 170, .06), transparent 35%),
+    linear-gradient(180deg, #3a2516, #2a1a10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 170, .08),
+    0 10px 24px rgba(0, 0, 0, .35);
+}
+
+.wood-layer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.wood-layer-name {
+  color: #f0d8b8;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  outline: none;
+  min-width: 60px;
+}
+
+.wood-layer-name:focus { background: rgba(255, 255, 255, .1); }
+
+.wood-layer-count { font-size: 11px; color: #b99b78; }
+
+.wood-layer-btn {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid #6b4a2c;
+  border-radius: 6px;
+  background: #2d1d11;
+  color: #d9bd97;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.wood-layer-btn:hover { border-color: #a3744a; color: #ffe6c4; }
+.wood-layer-del { margin-left: auto; color: #c8907a; border-color: #5f3324; }
+
+/* 一排 7 个槽位，多出来的横向滚动 */
+.wood-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 2px 8px;
+  scroll-behavior: smooth;
+}
+
+.wood-row::-webkit-scrollbar { height: 8px; }
+.wood-row::-webkit-scrollbar-thumb {
+  background: #6b4a2c;
+  border-radius: 8px;
+}
+
+.wood-row.drop-target {
+  outline: 2px dashed rgba(255, 210, 140, .5);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.shelf-slot {
+  flex: 0 0 calc((100% - 60px) / 7);
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shelf-slot-cover {
+  aspect-ratio: 3 / 4;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #1b120c;
+  border: 1px solid #6b4a2c;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .35);
+  cursor: grab;
+}
+
+.shelf-slot-cover:active { cursor: grabbing; }
+
+.shelf-slot-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.shelf-slot-label {
+  font-size: 11px;
+  line-height: 1.3;
+  color: #e8d4b8;
+  text-align: center;
+  max-height: 2.6em;
+  overflow: hidden;
+  word-break: break-all;
+  outline: none;
+  padding: 1px 3px;
+  border-radius: 4px;
+}
+
+.shelf-slot-label:focus { background: rgba(255, 255, 255, .12); }
+
+/* 空白槽 */
+.shelf-slot.blank .shelf-slot-cover {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: #8d6a4c;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 220, 170, .05) 0 6px,
+      rgba(255, 220, 170, .1) 6px 12px);
+  border-style: dashed;
+  cursor: default;
+}
+
+.blank-label:empty:before {
+  content: attr(data-placeholder);
+  color: #8d6a4c;
+}
+
+.blank-del {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid #6b4a2c;
+  background: #2d1d11;
+  color: #d9bd97;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.blank-del:hover { color: #fff; border-color: #a3744a; }
+
+/* 层底部木板 */
+.wood-plank {
+  height: 12px;
+  margin: 0 -12px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, #7a5232, #4a2d18);
+  box-shadow: 0 8px 12px rgba(0, 0, 0, .4);
+}

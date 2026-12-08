@@ -31,6 +31,7 @@ if ROOT not in sys.path:
 import app        # noqa: E402
 import packer     # noqa: E402
 import reader     # noqa: E402
+import shelflayout  # noqa: E402
 
 # 1x1 的最小 JPEG，够图片识别与 zip 读取用
 JPG = base64.b64decode(
@@ -431,6 +432,27 @@ class LibraryTest(unittest.TestCase):
 
             # 子属性独立：只给了子属性时，父属性计数仍按实际分配算
             self.assertTrue(reader.batch_add(tmp, [], ["x"])["ok"] is False)
+
+    def test_shelf_layout_roundtrip(self):
+        with workdir() as tmp:
+            layout = {"layers": [
+                {"id": "l1", "name": "第一层", "slots": [
+                    {"kind": "book", "rel": "A.cbz", "label": "甲"},
+                    {"kind": "book", "rel": "A.cbz", "label": "重复"},
+                    {"kind": "blank", "id": "b1", "label": "缺第2卷"},
+                ]},
+                {"id": "l2", "name": "收藏", "slots": [
+                    {"kind": "book", "rel": "B.cbz", "label": ""},
+                ]},
+            ]}
+            res = shelflayout.save(tmp, "3D/科幻", layout)
+            self.assertTrue(res["ok"], res)
+            loaded = shelflayout.load(tmp, "3D/科幻")
+            self.assertEqual(len(loaded["layers"]), 2)
+            self.assertEqual(len(loaded["layers"][0]["slots"]), 2)   # 重复的 rel 被去掉
+            self.assertEqual(loaded["layers"][0]["slots"][1]["label"], "缺第2卷")
+            self.assertIsNone(shelflayout.load(tmp, "其它"))
+            self.assertTrue(os.path.isfile(os.path.join(tmp, shelflayout.SHELF_FILE)))
 
     def test_cover_bytes(self):
         with workdir() as tmp:
@@ -926,6 +948,27 @@ class HttpTest(unittest.TestCase):
         scan = self.post("/api/library/scan", {"path": lib})
         self.assertIn("系列/子", [f["name"] for f in scan["tag_folders"]])
         self.assertEqual(scan["items"][0]["tags"], ["A", "B", "系列"])
+
+    def test_shelf_layout_api(self):
+        lib = os.path.join(self.tmp, "书架布局")
+        os.makedirs(lib)
+        layout = {"layers": [{"id": "l1", "name": "第一层", "slots": [
+            {"kind": "book", "rel": "A.cbz", "label": ""},
+            {"kind": "blank", "id": "b1", "label": "缺第3卷"},
+        ]}]}
+        res = self.post("/api/library/shelf/save",
+                        {"path": lib, "tag": "3D", "layout": layout})
+        self.assertTrue(res["ok"], res)
+        got = self.post("/api/library/shelf/get", {"path": lib, "tag": "3D"})
+        self.assertTrue(got["ok"], got)
+        self.assertEqual(got["layout"]["layers"][0]["slots"][1]["label"], "缺第3卷")
+
+        res = self.post("/api/novel/shelf/save",
+                        {"path": lib, "tag": "小说", "layout": layout})
+        self.assertTrue(res["ok"], res)
+        got = self.post("/api/novel/shelf/get", {"path": lib, "tag": "小说"})
+        self.assertTrue(got["ok"], got)
+        self.assertEqual(len(got["layout"]["layers"]), 1)
 
     def test_organize_page_and_api(self):
         status, _ctype, body = self.get("/organize")

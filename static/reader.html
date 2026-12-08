@@ -7,6 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/reader.css">
+<link rel="stylesheet" href="/static/shelfview.css">
 </head>
 <body>
 
@@ -131,6 +132,7 @@
       <button id="batch-tag" class="btn btn-sm btn-primary">添加属性</button>
       <button id="batch-cancel" class="btn btn-sm">取消</button>
     </div>
+    <div id="shelf-view" class="shelf-view hidden"></div>
     <div class="shelf-pager">
       <button id="btn-page-prev" class="btn btn-sm">‹ 上一页</button>
       <span id="shelf-page-info" class="shelf-page-info">第 1 / 1 页</span>
@@ -211,6 +213,7 @@
 
 <div id="toast" class="toast"></div>
 <script src="/static/history.js"></script>
+<script src="/static/shelfview.js"></script>
   <script src="/static/settings.js"></script>
 <script src="/static/shutdown.js"></script>
   <script src="/static/reader.js"></script>

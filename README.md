@@ -249,6 +249,21 @@
 - 选中的文件夹里没有子文件夹时，仍然直接显示封面墙（和以前一样）
 - 属性筛选只在进入某个文件夹后生效，文件夹总览不显示属性条
 
+### 木质书架模式（漫画 / 小说）
+
+进入任意属性文件夹后，点属性栏里的 **「📚 书架模式」**，可以把该文件夹布置成木质书架：
+
+![木质书架](docs/ui-wood.png)
+
+- **第一层是真实层**：初始包含该属性文件夹下的全部书；把书拖到其它层后，它会从第一层移走
+- 每层固定显示 **7 个槽位**，书多时在层上滚鼠标滚轮即可**横向移动**
+- 拖动封面可以在层内排序、拖到其它层；点封面可以打开这本书
+- 每层名字可以直接点开修改；「＋ 新增层」增加层；「＋ 空白」插入空白槽，
+  空白可以写备注（如“缺第3卷”），用来标记缺少的内容
+- 每本书底部的显示标题可以单独编辑，**只影响书架展示，不改真实文件名 / 标题**；留空恢复真实标题
+- 布局按属性路径保存在书架根目录的 `.comicpack-shelves.json`，漫画和小说各用各的库文件，
+  两边共用同一套交互
+
 ## 视频改名
 
 手动改名：选一个文件夹，**只列这一层**的视频，双击文件名直接改，点「确认改名」才落盘。
@@ -385,6 +400,7 @@ organizer.py    视频整理：扫描 / 计划 / 执行 / 回滚（同盘移动�
 emby.py         剧集整理：扫描 / 预览 / 建 剧名/Season 01/ 并移动改名
 novel.py        小说阅读：解析 EPUB / MOBI，清洗 HTML，取插图
 tagstore.py     标签（属性）JSON 读写：漫画 / 小说共用
+shelflayout.py  木质书架布局读写（按属性路径，漫画 / 小说共用）
 static/
   index.html    打包页
   reader.html   阅读页（封面墙 + 阅读器）
@@ -410,6 +426,8 @@ static/
   history.css   历史页样式
   history.js    历史 / 收藏的 localStorage 存储（漫画、小说、视频共用）
   history-page.js 历史页逻辑
+  shelfview.js  木质书架交互（层 / 拖拽 / 空白 / 标题编辑，漫画小说共用）
+  shelfview.css 木质书架样式
   settings.js   阅读设置（背景色 / 双页间隔 / 小说模式）
   shutdown.js   关闭服务（停后端 + 尝试关窗口）
 tests/          单元测试（标准库 unittest）
@@ -432,6 +450,8 @@ docs/           界面截图
 | POST | `/api/library/tags/set` | 设置某张卡片的属性（`path` 书架根目录、`rel` 卡片相对路径、`tags` 数组） |
 | POST | `/api/library/tags/def` | 创建属性 / 子属性（`path`、`name`、`parent`，可以还没有分配给任何卡片） |
 | POST | `/api/library/tags/batch` | 批量给多张卡片追加同一属性（`path`、`rels` 数组、`tags` 数组） |
+| POST | `/api/library/shelf/get` | 读取某个属性文件夹的木质书架布局（`path`、`tag`） |
+| POST | `/api/library/shelf/save` | 保存某个属性文件夹的木质书架布局（`path`、`tag`、`layout`） |
 | GET | `/api/library/cover?path=<cbz>` | 取封面图：同目录配套封面优先，否则包内第一页 |
 | POST | `/api/reader/list` | 选择弹窗用：列目录（子文件夹 + cbz/zip + 盘符），`path` 为空时从用户主目录开始 |
 | POST | `/api/reader/open` | 打开漫画包；返回页清单与同目录章节（`chapters` / `chapter_index`） |
@@ -453,6 +473,8 @@ docs/           界面截图
 | POST | `/api/novel/tags/set` | 设置某本小说的属性（`path` 书库根目录、`rel` 书相对路径、`tags` 数组） |
 | POST | `/api/novel/tags/def` | 创建小说的属性 / 子属性（`path`、`name`、`parent`） |
 | POST | `/api/novel/tags/batch` | 批量给多本小说追加同一属性（`path`、`rels`、`tags`） |
+| POST | `/api/novel/shelf/get` | 读取小说属性文件夹的木质书架布局（`path`、`tag`） |
+| POST | `/api/novel/shelf/save` | 保存小说属性文件夹的木质书架布局（`path`、`tag`、`layout`） |
 | POST | `/api/novel/open` | 小说：解析 EPUB / MOBI，返回标题、作者、章节 HTML |
 | GET | `/api/novel/image?book=&src=` | 从 EPUB 包里取章节插图 |
 | GET | `/api/novel/cover?path=` | 取书的封面：同目录同名图片优先，其次 EPUB 内嵌 cover-image |
@@ -476,6 +498,7 @@ Emby 剧集（只扫一层 / 括号集数 / 用户填剧名 / 取消单个 / 强
 标签存储（`tagstore.py`，漫画/小说各一个 JSON）、
 漫画属性（读写 `.comicpack-tags.json`、属性文件夹与筛选、有属性排最后）、
 封面设置（漫画/小说封面大小、隐藏封面标题）、
+木质书架（自定义层 / 7 列横向滚动 / 拖拽 / 空白 / 显示标题）、
 坏包/空包、阅读会话上限，以及 HTTP 层的打开 / 取页 / 越界 404 /
 封面墙扫描与封面取图 / 递归打包 / 改名 / 整理 / 剧集 /
 异常兜底（扫描失败返回 JSON、GET 异常落日志、残留 `.part` 清理）。

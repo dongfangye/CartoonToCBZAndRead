@@ -31,6 +31,7 @@ const state = {
   shelfPage: 1,
   tagFilter: "",
   tagSeries: "",
+  shelfMode: false,
   batch: false,
   selected: new Set(),
   view: "empty",        // empty | shelf | reading
@@ -426,6 +427,7 @@ async function loadShelf(path) {
 }
 
 function openShelfView() {
+  if (state.shelfMode) closeShelfMode();
   if (state.sid) {
     post("/api/reader/close/" + state.sid, {}).catch(() => {});
     state.sid = null;
@@ -532,7 +534,9 @@ function closePopovers() {
   $("#zoom-menu").classList.add("hidden");
 }
 
-function renderShelf() {  const shelf = state.shelf;
+function renderShelf() {
+  if (state.shelfMode) return;
+  const shelf = state.shelf;
   if (!shelf) return;
 
   const items = shelfVisibleItems();
@@ -635,6 +639,10 @@ function renderTagBar() {
     add.title = `在「${state.tagSeries}」下新建子属性`;
     add.addEventListener("click", () => createChildAttribute(state.tagSeries));
     bar.appendChild(add);
+
+    const shelfBtn = chip("📚 书架模式", false, openShelfMode);
+    shelfBtn.title = "把这个属性文件夹布置成木质书架";
+    bar.appendChild(shelfBtn);
     return;
   }
 
@@ -672,6 +680,57 @@ function setTagSeries(name) {
   state.tagSeries = name;
   state.tagFilter = "";
   state.shelfPage = 1;
+  renderShelf();
+}
+
+function openShelfMode() {
+  if (!state.tagSeries || !state.shelf) return;
+  const books = shelfVisibleItems().map((item) => ({
+    rel: item.rel,
+    title: item.name,
+    path: item.path,
+    coverPath: item.cover_path || item.path,
+  }));
+  if (!books.length) { toast("这个属性文件夹下还没有漫画"); return; }
+
+  state.shelfMode = true;
+  state.batch = false;
+  state.selected.clear();
+  $("#batch-bar").classList.add("hidden");
+  $("#shelf-tag-bar").classList.add("hidden");
+  $("#shelf-grid").classList.add("hidden");
+  $(".shelf-pager").classList.add("hidden");
+  $(".shelf-head").classList.add("hidden");
+  $("#btn-batch").classList.add("hidden");
+
+  ComicPackShelfView.open($("#shelf-view"), {
+    kind: "comic",
+    root: state.shelf.path,
+    tag: state.tagSeries,
+    books,
+    getUrl: "/api/library/shelf/get",
+    saveUrl: "/api/library/shelf/save",
+    coverFor: (book) => "/api/library/cover?path="
+      + encodeURIComponent(book.coverPath || book.path),
+    toast,
+    onOpen: (book) => {
+      const item = state.shelf.items.find((i) => i.rel === book.rel);
+      closeShelfMode();
+      if (item) openBook(item);
+    },
+    onExit: closeShelfMode,
+  });
+}
+
+function closeShelfMode() {
+  state.shelfMode = false;
+  $("#shelf-view").classList.add("hidden");
+  $("#shelf-view").innerHTML = "";
+  $("#shelf-tag-bar").classList.remove("hidden");
+  $("#shelf-grid").classList.remove("hidden");
+  $(".shelf-pager").classList.remove("hidden");
+  $(".shelf-head").classList.remove("hidden");
+  $("#btn-batch").classList.remove("hidden");
   renderShelf();
 }
 
