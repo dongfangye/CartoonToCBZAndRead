@@ -162,7 +162,7 @@
     const back = document.createElement("button");
     back.type = "button";
     back.className = "btn btn-sm";
-    back.textContent = "‹ 返回";
+    back.textContent = "‹ 退出书架";
     back.addEventListener("click", close);
     head.appendChild(back);
 
@@ -193,7 +193,7 @@
 
     const hint = document.createElement("span");
     hint.className = "shelfview-hint";
-    hint.textContent = "滚轮横移 · 拖封面换层";
+    hint.textContent = "滚轮横移 · 拖封面换层 · Esc 退出";
     head.appendChild(hint);
 
     box.appendChild(head);
@@ -295,7 +295,7 @@
     const el = document.createElement("div");
     el.className = "shelf-slot";
     el.dataset.rel = slot.rel;
-    if (book.meta) el.title = book.meta;
+    el.title = [book.title, book.meta].filter(Boolean).join("\n");
 
     const cover = document.createElement("div");
     cover.className = "shelf-slot-cover";
@@ -445,6 +445,12 @@
     render();
     scheduleSave();
   }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !state.container) return;
+    e.preventDefault();
+    close();
+  });
 
   window.ComicPackShelfView = { open, close };
 })();

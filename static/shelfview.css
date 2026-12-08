@@ -32,11 +32,17 @@
 }
 
 .shelfview-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   margin-bottom: 14px;
+  padding: 6px 0;
+  background: rgba(10, 12, 16, .92);
+  backdrop-filter: blur(6px);
 }
 
 .shelfview-title { font-size: 14px; color: #dfe5f0; font-weight: 600; }
@@ -147,12 +153,11 @@
 
 .shelf-slot-label {
   font-size: 11px;
-  line-height: 1.3;
+  line-height: 1.35;
   color: #e8d4b8;
   text-align: center;
-  max-height: 2.6em;
-  overflow: hidden;
-  word-break: break-all;
+  white-space: normal;
+  word-break: break-word;
   outline: none;
   padding: 1px 3px;
   border-radius: 4px;
